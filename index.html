@@ -1567,9 +1567,13 @@ let room = '', myName = '';
 let localStream = null;
 let cameraShareOn = false;
 let cameraFacing = store.get('cameraFacing', 'environment');
-const canScreenShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+// No celular (tela pequena + toque, o mesmo teste que decide a classe html.phone no themeBoot),
+// não confia no getDisplayMedia só por existir: no Safari iOS, entre outros, a lib de WebRTC às vezes
+// shima um getDisplayMedia que existe mas nunca funciona, e isso escondia o botão de novo.
+const PHONE_UA = document.documentElement.classList.contains('phone');
+const canScreenShare = !PHONE_UA && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 const canCameraShare = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-// No celular (html.phone) o CSS trata a transmissão como "só assistir"; isso reabre o botão de
+// No celular o CSS trata a transmissão como "só assistir"; isso reabre o botão de
 // transmitir e o pip quando o único jeito de transmitir ali é pela câmera.
 if (!canScreenShare && canCameraShare) document.documentElement.classList.add('cam-ok');
 let members = [];
@@ -2523,6 +2527,7 @@ function showRoom(){
     $('#shareBtn').innerHTML = camIcon + '<span>Transmitir câmera</span>';
     $('#emptyShare').innerHTML = camIcon + 'Transmitir minha câmera';
     $('#emptySub').textContent = 'Quem transmitir aparece aqui na hora. A call de voz continua onde vocês já estão; aqui é só o vídeo.';
+    toast('Esse navegador transmite pela câmera. Toque em "Transmitir câmera" pra começar.', 'ok', 6000);
   }
   $('#awayAskOk').onclick = closeAwayAsk;
   $('#awayBack').onclick = comeBack;
