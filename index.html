@@ -730,6 +730,10 @@ html.phone #jbVolIn,html.phone #jbVolTxt{display:none}   /* no celular, o volume
 html.phone #bar #chatBtn .badge{position:absolute;top:4px;right:2px;font-size:10px;line-height:16px;min-width:16px}
 html.phone #bar #moreBtn{width:44px;height:44px;border:0;flex:none}
 html.phone #emptyShare,html.phone #pip{display:none}
+/* celular sem getDisplayMedia mas com câmera: reabre o botão de transmitir e o pip, só para esse caso */
+html.phone.cam-ok #bar .split{display:flex}
+html.phone.cam-ok #bar #shareMore{display:none}
+html.phone.cam-live #pip{display:block}
 html.phone #empty{padding:24px 16px;gap:18px}
 html.phone #empty h2{font-size:22px}
 html.phone #stage{display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-content:stretch;gap:0;padding:0;overflow-y:auto}
@@ -1565,6 +1569,9 @@ let cameraShareOn = false;
 let cameraFacing = store.get('cameraFacing', 'environment');
 const canScreenShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 const canCameraShare = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+// No celular (html.phone) o CSS trata a transmissão como "só assistir"; isso reabre o botão de
+// transmitir e o pip quando o único jeito de transmitir ali é pela câmera.
+if (!canScreenShare && canCameraShare) document.documentElement.classList.add('cam-ok');
 let members = [];
 let focusId = null;
 const JB_TILE = 'jb:video';   // focusId da tela da jukebox
@@ -1604,6 +1611,7 @@ function syncShareUi(){
   $('#shareMore').classList.toggle('ghost', on);
   $('#live').hidden = !on;
   $('#pipFlip').hidden = !cameraShareOn;
+  document.documentElement.classList.toggle('cam-live', cameraShareOn);
   if (!on){ $('#live').className = ''; liveAlert = null; livePend = null; shareStartedAt = 0; if (openPop && openPop.el.id === 'costPop') closePop(); }
   else if (!shareStartedAt) shareStartedAt = Date.now();
   updateLive();
