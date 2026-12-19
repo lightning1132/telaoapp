@@ -1203,7 +1203,7 @@ const $ = s => document.querySelector(s);
 /* ---------- Config ---------- */
 /* ---------- Versão ----------
    Fonte única da versão (o app desktop é empacotado com o mesmo número). */
-const TELAO_VERSION = '1.27.2';
+const TELAO_VERSION = '1.27.3';
 // Atualização automática. REQUIRES_SHELL: nível do app desktop que esta página usa (main.js/preload/Telão Audio).
 // Todo mundo fica sempre na versão mais nova, então é sempre o nível do app atual (release.sh confere).
 const REQUIRES_SHELL = 14;
@@ -1211,7 +1211,8 @@ const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/lightning1132/telaoap
 const WEB_URL = 'https://lightning1132.github.io/telaoapp/';           // preenchido no empacotamento (versão web sempre atualizada)
 const JUKEBOX_URL = 'https://lightning1132.github.io/telaoapp/jukebox.html';       // preenchido no empacotamento: player do YouTube e busca da jukebox, no site do Telão
 const CHANGELOG = [
-  ['1.27.2', 'hoje', ['Jukebox: com o painel da música aberto, o cartão de controle e o vídeo em miniatura ficam no espaço livre do painel, sem cobrir nenhuma tela. Fechando o painel, o cartão volta a flutuar onde estava',
+  ['1.27.3', 'hoje', ['Jukebox: colar o link de uma playlist do YouTube coloca a playlist inteira na fila, de uma vez (até 50 músicas por playlist)']],
+  ['1.27.2', '11/11', ['Jukebox: com o painel da música aberto, o cartão de controle e o vídeo em miniatura ficam no espaço livre do painel, sem cobrir nenhuma tela. Fechando o painel, o cartão volta a flutuar onde estava',
                       'Jukebox: o botão – (encolher) foi para o topo do cartão, sempre inteiro e fácil de clicar']],
   ['1.27.1', '11/11', ['Jukebox: o cartão de controle agora pode ser arrastado para qualquer lugar (a posição fica guardada). Dois cliques nele voltam para o canto',
                       'Jukebox: botão – encolhe o cartão (só o título, a barra e tocar/pular); + mostra inteiro de novo']],
@@ -1914,6 +1915,15 @@ function jbParseLink(t){
   }
   return JB_VID.test(v) ? v : null;
 }
+function jbParsePlaylist(t){
+  t = String(t || '').trim();
+  let u; try{ u = new URL(/^https?:\/\//i.test(t) ? t : 'https://' + t); }catch{ return null; }
+  const h = u.hostname.replace(/^(www|m|music)\./, '');
+  if (h !== 'youtube.com' && h !== 'youtube-nocookie.com') return null;
+  if (u.searchParams.get('v')) return null;   // link de um vídeo específico dentro da playlist: só essa música
+  const list = u.searchParams.get('list') || '';
+  return /^[A-Za-z0-9_-]{10,64}$/.test(list) ? list : null;
+}
 function jbCleanItem(x, by){
   if (!x || typeof x !== 'object' || !JB_VID.test(x.vid || '')) return null;
   return {id: typeof x.id === 'string' && /^[a-z0-9]{6,12}$/.test(x.id) ? x.id : Math.random().toString(36).slice(2, 10),
@@ -1961,6 +1971,23 @@ function jbApply(op, by){
     if (!c){ s.cur = {...it, pos: 0, paused: false, wait: true}; jb.at = performance.now(); jb.waitSince = Date.now(); jbCommit(by + ' colocou ' + jbTitle(it) + ' para tocar'); return; }
     if (s.q.length >= JB_MAX_Q) return jbCommit('A fila está cheia (' + JB_MAX_Q + ' músicas)');
     s.q.push(it); jbCommit(by + ' adicionou ' + jbTitle(it) + ' à fila');
+  }
+  else if (op.op === 'addMany'){
+    const items = (Array.isArray(op.items) ? op.items : []).map(x => jbCleanItem(x, by)).filter(Boolean);
+    if (!items.length) return;
+    let added = 0;
+    const left = items.slice();
+    if (!s.cur && left.length){
+      const it = left.shift(); it.id = Math.random().toString(36).slice(2, 10);
+      s.cur = {...it, pos: 0, paused: false, wait: true}; jb.at = performance.now(); jb.waitSince = Date.now(); added++;
+    }
+    for (const x of left){
+      if (s.q.length >= JB_MAX_Q) break;
+      s.q.push({...x, id: Math.random().toString(36).slice(2, 10)}); added++;
+    }
+    if (!added) return jbCommit('A fila está cheia (' + JB_MAX_Q + ' músicas)');
+    const skipped = items.length - added;
+    jbCommit(by + ' adicionou ' + added + (added === 1 ? ' música' : ' músicas') + ' de uma playlist' + (skipped ? ' (' + skipped + ' não couberam: fila cheia)' : ''));
   }
   else if (op.op === 'rm'){ const n = s.q.length; s.q = s.q.filter(x => x.id !== op.id); if (s.q.length !== n) jbCommit(); }
   else if (op.op === 'top'){ const i = s.q.findIndex(x => x.id === op.id); if (i > 0){ s.q.unshift(...s.q.splice(i, 1)); jbCommit(); } }
@@ -2209,6 +2236,25 @@ async function jbSubmit(){
   const t = $('#jbIn').value.trim();
   if (!t) return;
   const msg = $('#jbMsg'), res = $('#jbRes');
+  const pid = jbParsePlaylist(t);
+  if (pid){
+    if (jb.hasKey === false){ msg.textContent = 'A busca não está configurada nesta versão. Cole o link de uma música (não de playlist).'; return; }
+    msg.textContent = 'Buscando a playlist…'; res.textContent = '';
+    const r = await jbAsk({t: 'playlist', pid}, 20000);
+    if (r.err){
+      msg.textContent = r.err === 'cota' ? 'A cota de buscas do YouTube de hoje acabou. Tente de novo amanhã, ou cole o link de uma música.'
+        : r.err === 'chave' ? 'O YouTube recusou a busca (chave da API).'
+        : r.err === 'naoachou' ? 'Não achei essa playlist (ela pode ser privada).'
+        : 'Não consegui buscar a playlist agora (' + r.err + ').';
+      return;
+    }
+    const items = r.items || [];
+    if (!items.length){ msg.textContent = 'Essa playlist não tem músicas que dá para tocar aqui.'; return; }
+    jbOp({op: 'addMany', items});
+    $('#jbIn').value = '';
+    msg.textContent = r.more ? 'Adicionei as ' + items.length + ' primeiras músicas da playlist.' : '';
+    return;
+  }
   const vid = jbParseLink(t);
   if (vid){
     msg.textContent = 'Buscando o vídeo…'; res.textContent = '';

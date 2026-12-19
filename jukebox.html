@@ -15,8 +15,8 @@
 <script>
 /* Jukebox do Telão: o player oficial do YouTube, numa página própria publicada no GitHub Pages.
    O Telão (app ou navegador) coloca esta página num quadro e conversa com ela por postMessage:
-     Telão → aqui: load {vid,pos,play} · play · pause · seek {pos} · vol {v} · stop · search {q,rid} · info {vid,rid}
-     aqui → Telão: ready {key} · st {vid,st,cur,dur,title} · err {vid,code} · res {rid,items|err} · info {rid,item|err}
+     Telão → aqui: load {vid,pos,play} · play · pause · seek {pos} · vol {v} · stop · search {q,rid} · info {vid,rid} · playlist {pid,rid}
+     aqui → Telão: ready {key} · st {vid,st,cur,dur,title} · err {vid,code} · res {rid,items|err,more?} · info {rid,item|err}
    Fica aqui (e não no Telão) porque o YouTube exige um site de verdade como origem do player, e a busca usa uma chave
    restrita a este site. Só atende o Telão: quem coloca esta página num quadro precisa ser o app ou o site do Telão. */
 const YT_KEY = 'AIzaSyBztK_XnW_4108aJxmVaUGyWARGuiGF4mo';   // chave da YouTube Data API v3, preenchida no empacotamento (restrita ao site do Telão)
@@ -26,6 +26,8 @@ const YT_OEMBED = 'https://www.youtube.com/oembed';
 const PARENTS = ['file://', 'https://lightning1132.github.io'];
 
 const VID = /^[A-Za-z0-9_-]{11}$/;
+const PLID = /^[A-Za-z0-9_-]{10,64}$/;
+const PL_MAX = 50;   // só a 1ª página: dá para tocar uma playlist enorme sem gastar a cota toda numa vez só
 const parentOrigin = e => (location.ancestorOrigins && location.ancestorOrigins.length) ? location.ancestorOrigins[0] : e.origin;
 const send = m => { try{ parent.postMessage(Object.assign({jb: 1}, m), '*'); }catch{} };   // nada sigiloso: estado do player e resultados de busca
 const dec = s => { const t = document.createElement('textarea'); t.innerHTML = String(s || ''); return t.value; };
@@ -65,12 +67,13 @@ function doLoad(w){
 }
 setInterval(() => { if (player && ready) report(); }, 1000);
 
-async function getJson(url){
+async function getJson(url, notFound){
   const r = await fetch(url, {credentials: 'omit'});
   let j = null; try{ j = await r.json(); }catch{}
   if (!r.ok){
     const why = j && j.error && j.error.errors && j.error.errors[0] ? j.error.errors[0].reason : '';
     throw new Error(why === 'quotaExceeded' || why === 'dailyLimitExceeded' ? 'cota'
+      : notFound && (r.status === 404 || /notFound/i.test(why)) ? notFound
       : /key|referer|forbidden|accessNotConfigured|ipRefererBlocked/i.test(why) || r.status === 403 || r.status === 400 ? 'chave' : 'rede');
   }
   return j || {};
@@ -94,6 +97,17 @@ async function search(q){
   const ids = (j.items || []).map(i => i && i.id && i.id.videoId).filter(v => VID.test(v || ''));
   const d = await details(ids);
   return ids.map(v => d.get(v)).filter(x => x && x.ok && !x.live).map(({ok, live, ...x}) => x);
+}
+async function playlist(pid){
+  if (!YT_KEY) throw new Error('semchave');
+  const j = await getJson(YT_DATA + 'playlistItems?part=contentDetails&maxResults=' + PL_MAX + '&playlistId=' + encodeURIComponent(pid) + '&key=' + encodeURIComponent(YT_KEY), 'naoachou');
+  const more = !!j.nextPageToken;
+  const raw = (j.items || []).map(it => it && it.contentDetails && it.contentDetails.videoId).filter(v => VID.test(v || ''));
+  const ids = [...new Set(raw)];
+  if (!ids.length) return {items: [], more: false};
+  const d = await details(ids);
+  const items = ids.map(v => d.get(v)).filter(x => x && x.ok && !x.live).map(({ok, live, ...x}) => x);
+  return {items, more};
 }
 async function info(vid){
   if (YT_KEY){
@@ -128,6 +142,10 @@ addEventListener('message', async e => {
   else if (m.t === 'info' && VID.test(m.vid || '')){
     try{ send({t: 'info', rid: m.rid, item: await info(m.vid)}); }
     catch(err){ send({t: 'info', rid: m.rid, err: err.message}); }
+  }
+  else if (m.t === 'playlist' && PLID.test(m.pid || '')){
+    try{ const r = await playlist(m.pid); send({t: 'res', rid: m.rid, items: r.items, more: r.more}); }
+    catch(err){ send({t: 'res', rid: m.rid, err: err.message}); }
   }
 });
 send({t: 'ready', key: !!YT_KEY});
