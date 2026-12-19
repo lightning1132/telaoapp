@@ -1,12 +1,11 @@
 {
-  "version": "1.27.2",
+  "version": "1.27.3",
   "minShell": 14,
-  "page": "versoes/telao-1.27.2.html",
-  "sha256": "207238b5e144f236a2eac9431ca964fd9d4d9869611a17df0e2ec7366e543934",
-  "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
+  "page": "versoes/telao-1.27.3.html",
+  "sha256": "c2122b3d199bb055ca92c6e88ff51dca588dd9c5ee03adcd9ce711abd1e66a96",
+  "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.3",
   "notes": [
-    "Jukebox: com o painel da música aberto, o cartão de controle e o vídeo em miniatura ficam no espaço livre do painel, sem cobrir nenhuma tela. Fechando o painel, o cartão volta a flutuar onde estava",
-    "Jukebox: o botão – (encolher) foi para o topo do cartão, sempre inteiro e fácil de clicar"
+    "Jukebox: colar o link de uma playlist do YouTube coloca a playlist inteira na fila, de uma vez (até 50 músicas por playlist)"
   ],
   "app": {
     "version": "1.27.2",
@@ -25,5 +24,5 @@
       }
     }
   },
-  "minVersion": "1.27.2"
+  "minVersion": "1.27.3"
 }
