@@ -3,7 +3,7 @@
   "minShell": 14,
   "page": "versoes/telao-1.27.3.html",
   "sha256": "c2122b3d199bb055ca92c6e88ff51dca588dd9c5ee03adcd9ce711abd1e66a96",
-  "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.3",
+  "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
   "notes": [
     "Jukebox: colar o link de uma playlist do YouTube coloca a playlist inteira na fila, de uma vez (até 50 músicas por playlist)"
   ],
