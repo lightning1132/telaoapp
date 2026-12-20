@@ -1,13 +1,11 @@
 {
-  "version": "1.28.0",
+  "version": "1.28.1",
   "minShell": 14,
-  "page": "versoes/telao-1.28.0.html",
-  "sha256": "3da6bc5b5a2ff88d74fada005b8d449c7b8005341d68c3efabc6f6bb5f4c195f",
+  "page": "versoes/telao-1.28.1.html",
+  "sha256": "721a10736c57e9e2466281a84a5b0fe4c308e81211b3f17725cbebc7d3473aa3",
   "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
   "notes": [
-    "Tela e câmera agora são dois botões separados na barra",
-    "Transmitindo tela e câmera junto, a câmera vira uma bolha por cima do jogo, e dá pra arrastar ela de lugar",
-    "Nível do microfone ajustável num slider, transmitindo pela câmera"
+    "Corrigido: atalho de clipe com tecla do teclado numérico disparava também com a tecla equivalente do teclado normal"
   ],
   "app": {
     "version": "1.27.7",
@@ -26,5 +24,5 @@
       }
     }
   },
-  "minVersion": "1.28.0"
+  "minVersion": "1.28.1"
 }

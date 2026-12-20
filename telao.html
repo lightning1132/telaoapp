@@ -1243,7 +1243,7 @@ const $ = s => document.querySelector(s);
 /* ---------- Config ---------- */
 /* ---------- Versão ----------
    Fonte única da versão (o app desktop é empacotado com o mesmo número). */
-const TELAO_VERSION = '1.28.0';
+const TELAO_VERSION = '1.28.1';
 // Atualização automática. REQUIRES_SHELL: nível do app desktop que esta página usa (main.js/preload/Telão Audio).
 // Todo mundo fica sempre na versão mais nova, então é sempre o nível do app atual (release.sh confere).
 const REQUIRES_SHELL = 14;
@@ -1251,7 +1251,8 @@ const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/lightning1132/telaoap
 const WEB_URL = 'https://lightning1132.github.io/telaoapp/';           // preenchido no empacotamento (versão web sempre atualizada)
 const JUKEBOX_URL = 'https://lightning1132.github.io/telaoapp/jukebox.html';       // preenchido no empacotamento: player do YouTube e busca da jukebox, no site do Telão
 const CHANGELOG = [
-  ['1.28.0', 'hoje', ['Tela e câmera agora são dois botões separados na barra: "Compartilhar tela" e "Câmera" — antes era um só, que trocava de função',
+  ['1.28.1', 'hoje', ['Corrigido: atalho de clipe gravado com uma tecla do teclado numérico (ex.: o 0 do numérico) disparava também com a tecla equivalente do teclado normal, e vice-versa — agora cada uma é reconhecida separadamente']],
+  ['1.28.0', '20/12', ['Tela e câmera agora são dois botões separados na barra: "Compartilhar tela" e "Câmera" — antes era um só, que trocava de função',
                      'Transmitindo tela e câmera ao mesmo tempo: a câmera aparece como uma bolha por cima do jogo, e dá pra arrastar ela para onde você quiser (na sua prévia flutuante)',
                      'Transmitindo pela câmera, agora dá pra ajustar o nível do seu microfone num slider (Opções da transmissão → Microfone), em vez de depender só do ganho automático do navegador']],
   ['1.27.8', '20/12', ['Transmitir câmera agora é uma opção explícita no PC (app e navegador): no ▾ ao lado de "Compartilhar tela", escolha "Câmera" em Fonte — antes só rodava sozinho no celular, quando não dava pra compartilhar tela']],
@@ -7630,9 +7631,17 @@ const clipsSelfOn = () => !!store.get('clipsSelf', store.get('clips', false));
 // principal), então funciona mesmo com o jogo em primeiro plano e o Telão sem foco. Na versão web, ou num app
 // desktop ainda não atualizado pra essa versão, cai pro modo antigo: só funciona com a janela/aba em foco.
 const clipHotkey = () => store.get('clipHotkey', '');
-const HOTKEY_KEY_LABEL = {space: 'Espaço', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→'};
+const HOTKEY_KEY_LABEL = {space: 'Espaço', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→',
+  num0: 'Num 0', num1: 'Num 1', num2: 'Num 2', num3: 'Num 3', num4: 'Num 4', num5: 'Num 5', num6: 'Num 6', num7: 'Num 7', num8: 'Num 8', num9: 'Num 9',
+  numadd: 'Num +', numsub: 'Num −', nummult: 'Num ×', numdiv: 'Num ÷', numdec: 'Num .'};
+// Teclas do teclado numérico (Numpad): e.key vem igual ao da tecla "normal" (ex.: Numpad0 e o 0 de cima do teclado
+// são os dois "0" em e.key), então sem isso um atalho gravado com uma tecla do numérico também dispararia com a
+// tecla normal equivalente (e vice-versa). e.code distingue as duas, então essas usam um nome próprio (numX).
+const NUMPAD_CODE = {Numpad0: 'num0', Numpad1: 'num1', Numpad2: 'num2', Numpad3: 'num3', Numpad4: 'num4', Numpad5: 'num5',
+  Numpad6: 'num6', Numpad7: 'num7', Numpad8: 'num8', Numpad9: 'num9', NumpadAdd: 'numadd', NumpadSubtract: 'numsub',
+  NumpadMultiply: 'nummult', NumpadDivide: 'numdiv', NumpadDecimal: 'numdec'};
 function hotkeyFromEvent(e){
-  const k = e.key.toLowerCase();
+  const k = NUMPAD_CODE[e.code] || e.key.toLowerCase();
   if (['control', 'alt', 'shift', 'meta'].includes(k)) return null;   // só modificador: espera a tecla de verdade
   const parts = [];
   if (e.ctrlKey) parts.push('ctrl');
@@ -7649,7 +7658,9 @@ function hotkeyLabel(hk){
 // Só o app registra atalho global no sistema (globalShortcut, no processo principal do Electron).
 const desktopHotkeySupported = () => DESKTOP && typeof window.telaoDesktop.setClipHotkey === 'function';
 const HOTKEY_ACCEL_MOD = {ctrl: 'Control', alt: 'Alt', shift: 'Shift', meta: 'Super'};
-const HOTKEY_ACCEL_KEY = {space: 'Space', arrowup: 'Up', arrowdown: 'Down', arrowleft: 'Left', arrowright: 'Right', escape: 'Escape', tab: 'Tab', enter: 'Return'};
+const HOTKEY_ACCEL_KEY = {space: 'Space', arrowup: 'Up', arrowdown: 'Down', arrowleft: 'Left', arrowright: 'Right', escape: 'Escape', tab: 'Tab', enter: 'Return',
+  num0: 'num0', num1: 'num1', num2: 'num2', num3: 'num3', num4: 'num4', num5: 'num5', num6: 'num6', num7: 'num7', num8: 'num8', num9: 'num9',
+  numadd: 'numadd', numsub: 'numsub', nummult: 'nummult', numdiv: 'numdiv', numdec: 'numdec'};
 // Converte "ctrl+shift+f9" pro formato Accelerator do Electron ("Control+Shift+F9").
 function hotkeyToAccelerator(hk){
   if (!hk) return '';
