@@ -45,6 +45,9 @@ contextBridge.exposeInMainWorld('telaoDesktop', {
   openGpuPage: () => ipcRenderer.invoke('telao:gpuPage'),
   openClips: () => ipcRenderer.invoke('telao:openClips'),
   saveClip: (name, data) => ipcRenderer.invoke('telao:saveClip', name, data),
+  // atalho global pra clipar a própria transmissão (funciona mesmo sem foco); accel vazio tira o atalho
+  setClipHotkey: accel => ipcRenderer.invoke('telao:setClipHotkey', accel),
+  onClipHotkey: cb => ipcRenderer.on('telao:clipHotkey', () => cb()),
   shell: parseInt(((process.argv.find(a => a.startsWith('--telao-shell=')) || '').split('=')[1]) || '0', 10),
   ready: v => ipcRenderer.invoke('telao:ready', v),
   checkUpdate: () => ipcRenderer.invoke('telao:checkUpdate'),

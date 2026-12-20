@@ -1171,7 +1171,7 @@ html:not(.cinema) #cineChat{display:none}
         <label class="op-lbl" style="margin-top:10px">Atalho para clipar a própria transmissão
           <button type="button" class="ghost" id="optClipHotkey"></button>
         </label>
-        <p class="muted dg-p" style="margin-top:6px">Clica no campo e aperta a tecla (ou combinação) que você quer usar. Funciona com o Telão em foco; liga "Clipar a minha transmissão" sozinho no primeiro uso, igual o botão ✂. Não funciona com o jogo em primeiro plano cobrindo a janela do Telão.</p>
+        <p class="muted dg-p" id="optClipHotkeyNote" style="margin-top:6px"></p>
       </section>
     </div>
     <div class="pk-foot"><span class="grow"></span><button type="button" class="primary" id="optsClose">Fechar</button></div>
@@ -1231,7 +1231,7 @@ const $ = s => document.querySelector(s);
 /* ---------- Config ---------- */
 /* ---------- Versão ----------
    Fonte única da versão (o app desktop é empacotado com o mesmo número). */
-const TELAO_VERSION = '1.27.6';
+const TELAO_VERSION = '1.27.7';
 // Atualização automática. REQUIRES_SHELL: nível do app desktop que esta página usa (main.js/preload/Telão Audio).
 // Todo mundo fica sempre na versão mais nova, então é sempre o nível do app atual (release.sh confere).
 const REQUIRES_SHELL = 14;
@@ -1239,7 +1239,8 @@ const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/lightning1132/telaoap
 const WEB_URL = 'https://lightning1132.github.io/telaoapp/';           // preenchido no empacotamento (versão web sempre atualizada)
 const JUKEBOX_URL = 'https://lightning1132.github.io/telaoapp/jukebox.html';       // preenchido no empacotamento: player do YouTube e busca da jukebox, no site do Telão
 const CHANGELOG = [
-  ['1.27.6', 'hoje', ['Clipes: clipar as telas dos amigos e clipar a própria transmissão agora ligam/desligam cada um na sua, em Opções ou pelo ✂ de cada um',
+  ['1.27.7', 'hoje', ['Clipes: no app, o atalho de teclado pra clipar a própria transmissão agora é global de verdade — funciona mesmo com o jogo em primeiro plano e o Telão sem foco (precisa do app 1.27.7; na versão web continua valendo só com a aba em foco)']],
+  ['1.27.6', '20/12', ['Clipes: clipar as telas dos amigos e clipar a própria transmissão agora ligam/desligam cada um na sua, em Opções ou pelo ✂ de cada um',
                      'Clipes: novo atalho de teclado configurável (Opções → Clipes) para clipar a própria transmissão sem precisar do mouse']],
   ['1.27.5', '20/12', ['Clipes: o botão ✂ da própria transmissão agora aparece sempre que você está transmitindo (antes só aparecia depois de ligar "Clipes"); clicar nele liga a opção sozinho, igual o das telas dos amigos']],
   ['1.27.4', '20/12', ['Clipes: quem transmite também pode clipar a própria tela, com um botão ✂ na miniatura flutuante',
@@ -6254,6 +6255,11 @@ function syncOpts(){
 function syncClipHotkeyBtn(){
   const b = $('#optClipHotkey');
   if (b && !b.classList.contains('rec')) b.textContent = hotkeyLabel(clipHotkey());
+  const p = $('#optClipHotkeyNote');
+  if (p) p.textContent = desktopHotkeySupported()
+    ? 'Clica no campo e aperta a tecla (ou combinação) que você quer usar. Funciona sempre, mesmo com o jogo em primeiro plano e o Telão sem foco; liga "Clipar a minha transmissão" sozinho no primeiro uso, igual o botão ✂.'
+    : 'Clica no campo e aperta a tecla (ou combinação) que você quer usar. Liga "Clipar a minha transmissão" sozinho no primeiro uso, igual o botão ✂. ' +
+      (DESKTOP ? 'Esse app ainda não atualizou pra versão com atalho global: funciona só com o Telão em foco (atualiza sozinho e passa a funcionar sempre).' : 'Na versão web, funciona só com a aba do Telão em foco — no app desktop funciona mesmo sem foco.');
 }
 function initOpts(){
   for (const [k, q] of Object.entries(CLIP_QUALITY)){
@@ -6278,11 +6284,12 @@ function initOpts(){
     const onKey = e => {
       e.preventDefault(); e.stopPropagation();
       if (e.key === 'Escape'){ cleanup(); return; }
-      if (e.key === 'Backspace' || e.key === 'Delete'){ store.set('clipHotkey', ''); cleanup(); toast('Atalho de clipe removido.'); return; }
+      if (e.key === 'Backspace' || e.key === 'Delete'){ store.set('clipHotkey', ''); cleanup(); syncDesktopClipHotkey(); toast('Atalho de clipe removido.'); return; }
       const hk = hotkeyFromEvent(e);
       if (!hk) return;   // só modificador: espera a tecla de verdade
       store.set('clipHotkey', hk);
       cleanup();
+      syncDesktopClipHotkey();
       toast('Atalho de clipe: ' + hotkeyLabel(hk) + '.');
     };
     function cleanup(){ document.removeEventListener('keydown', onKey, true); btn.classList.remove('rec'); syncClipHotkeyBtn(); }
@@ -7372,7 +7379,9 @@ const clipTitleText = whose => 'Clipar os últimos ' + clipSecs() + ' segundos' 
 const clipsFriendsOn = () => !!store.get('clipsFriends', store.get('clips', false));
 const clipsSelfOn = () => !!store.get('clipsSelf', store.get('clips', false));
 // Atalho de teclado pra clipar a própria transmissão sem precisar clicar no ✂. Guardado como "ctrl+shift+f9" etc.
-// Vale com o Telão em foco (a janela do app ou a aba do navegador) — não é um atalho global do sistema.
+// No app (1.27.7+), é um atalho global de verdade: o próprio app registra no Windows (globalShortcut, no processo
+// principal), então funciona mesmo com o jogo em primeiro plano e o Telão sem foco. Na versão web, ou num app
+// desktop ainda não atualizado pra essa versão, cai pro modo antigo: só funciona com a janela/aba em foco.
 const clipHotkey = () => store.get('clipHotkey', '');
 const HOTKEY_KEY_LABEL = {space: 'Espaço', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→'};
 function hotkeyFromEvent(e){
@@ -7390,6 +7399,25 @@ function hotkeyLabel(hk){
   if (!hk) return 'Nenhum — clique para definir';
   return hk.split('+').map(p => HOTKEY_KEY_LABEL[p] || (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1))).join(' + ');
 }
+// Só o app registra atalho global no sistema (globalShortcut, no processo principal do Electron).
+const desktopHotkeySupported = () => DESKTOP && typeof window.telaoDesktop.setClipHotkey === 'function';
+const HOTKEY_ACCEL_MOD = {ctrl: 'Control', alt: 'Alt', shift: 'Shift', meta: 'Super'};
+const HOTKEY_ACCEL_KEY = {space: 'Space', arrowup: 'Up', arrowdown: 'Down', arrowleft: 'Left', arrowright: 'Right', escape: 'Escape', tab: 'Tab', enter: 'Return'};
+// Converte "ctrl+shift+f9" pro formato Accelerator do Electron ("Control+Shift+F9").
+function hotkeyToAccelerator(hk){
+  if (!hk) return '';
+  return hk.split('+').map(p => HOTKEY_ACCEL_MOD[p] || HOTKEY_ACCEL_KEY[p] || (/^f([1-9]|1[0-9]|2[0-4])$/.test(p) ? p.toUpperCase() : (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)))).join('+');
+}
+// Manda o atalho atual pro processo principal registrar (ou tirar) no sistema. Chamado ao abrir e sempre que muda.
+function syncDesktopClipHotkey(){
+  if (!desktopHotkeySupported()) return;
+  const hk = clipHotkey();
+  window.telaoDesktop.setClipHotkey(hk ? hotkeyToAccelerator(hk) : '').then(r => {
+    if (hk && r && r.ok === false) toast('Não consegui registrar o atalho ' + hotkeyLabel(hk) + ' no Windows (' + (r.error || 'provavelmente já está em uso por outro programa') + '). Escolha outro em Opções.', 'warn', 9000);
+  }).catch(() => {});
+}
+if (desktopHotkeySupported() && window.telaoDesktop.onClipHotkey) window.telaoDesktop.onClipHotkey(() => clipSelf());
+syncDesktopClipHotkey();   // registra no Windows o atalho já salvo (se houver), assim que o app abre
 function refreshClipLabel(t){
   if (t.clipLbl) t.clipLbl.textContent = clipLabel();
   if (t.clipBtn) t.clipBtn.title = clipTitleText();
@@ -7711,9 +7739,11 @@ function clipSelf(){
   if (!cb){ startClipBuffer(selfClip); toast('Começando a guardar a sua transmissão agora. Tente clipar daqui a alguns segundos.', 'warn'); return; }
   saveClipFrom(selfClip, myName || 'eu');
 }
-// Atalho de teclado: clica o ✂ da própria transmissão sem precisar do mouse. Só vale com o Telão em foco, e não
-// enquanto o atalho está sendo (re)definido em Opções, nem digitando em algum campo.
+// Atalho de teclado (modo em-foco): clica o ✂ da própria transmissão sem precisar do mouse. Só roda quando o app
+// NÃO sabe registrar um atalho global de verdade (web, ou app desktop ainda não atualizado) — aí vale só com o
+// Telão em foco, e não enquanto o atalho está sendo (re)definido em Opções, nem digitando em algum campo.
 document.addEventListener('keydown', e => {
+  if (desktopHotkeySupported()) return;   // esse app já cobre o atalho global; não duplica o clique
   const hk = clipHotkey();
   if (!hk || e.repeat) return;
   const hkBtn = $('#optClipHotkey');

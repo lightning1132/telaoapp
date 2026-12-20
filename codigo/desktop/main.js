@@ -3,7 +3,7 @@
 //   - seletor de janela/tela próprio (a página pede a lista e escolhe; o getDisplayMedia usa a escolha)
 //   - Telão Audio embutido, iniciado escondido junto com o app
 //   - sem economia de energia em segundo plano, para a transmissão não engasgar com o app minimizado
-const {app, BrowserWindow, desktopCapturer, session, ipcMain, shell, Menu, screen, net, powerMonitor} = require('electron');
+const {app, BrowserWindow, desktopCapturer, session, ipcMain, shell, Menu, screen, net, powerMonitor, globalShortcut} = require('electron');
 const path = require('path');
 const fs = require('fs');
 const {spawn} = require('child_process');
@@ -46,6 +46,7 @@ if (!app.requestSingleInstanceLock()){ app.quit(); }
 
 let win = null;
 let helper = null;
+let clipHotkeyAccel = null;   // atalho global registrado agora (globalShortcut), ou null se nenhum
 let pendingSource = null;   // {id, systemAudio}: escolhido na página, consumido pelo getDisplayMedia
 let updater = null;
 
@@ -380,6 +381,25 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('telao:openClips', () => { try{ fs.mkdirSync(clipsDir(), {recursive: true}); }catch{} return shell.openPath(clipsDir()); });
 
+  // Atalho global (clipar a própria transmissão) — registrado no Windows pelo processo principal, então funciona
+  // mesmo com o Telão sem foco (jogo em primeiro plano). A página manda o Accelerator (ex. "Control+Shift+F9") já
+  // convertido; aqui só confere o formato antes de passar pro Electron. Um só atalho por vez (troca o anterior).
+  const ACCEL_RE = /^[A-Za-z0-9]+(\+[A-Za-z0-9]+)*$/;
+  ipcMain.handle('telao:setClipHotkey', (e, accel) => {
+    if (!win || e.sender !== win.webContents) return {ok: false, error: 'janela errada'};
+    try{ if (clipHotkeyAccel) globalShortcut.unregister(clipHotkeyAccel); }catch{}
+    clipHotkeyAccel = null;
+    accel = String(accel || '').trim();
+    if (!accel) return {ok: true};
+    if (accel.length > 40 || !ACCEL_RE.test(accel)) return {ok: false, error: 'atalho inválido'};
+    try{
+      const okReg = globalShortcut.register(accel, () => { try{ if (win && !win.isDestroyed()) win.webContents.send('telao:clipHotkey'); }catch{} });
+      if (!okReg) return {ok: false, error: 'já está em uso por outro programa'};
+      clipHotkeyAccel = accel;
+      return {ok: true};
+    }catch(err){ return {ok: false, error: (err && err.message) || 'erro ao registrar'}; }
+  });
+
   // ---- diagnóstico de vídeo ----
   // Cores dos botões do Windows na barra integrada (acompanham o tema escolhido na página).
   const HEX = /^#[0-9a-f]{6}$/i;
@@ -441,6 +461,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => { stopHelper(); });
 app.on('will-quit', scheduleExeIcon);
+app.on('will-quit', () => { try{ globalShortcut.unregisterAll(); }catch{} });
 app.on('window-all-closed', () => { stopHelper(); app.quit(); });
 // a camada não é "janela de verdade": fechar a janela principal fecha o app mesmo com ela aberta
 app.on('browser-window-created', (_e, w) => {

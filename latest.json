@@ -1,29 +1,28 @@
 {
-  "version": "1.27.6",
+  "version": "1.27.7",
   "minShell": 14,
-  "page": "versoes/telao-1.27.6.html",
-  "sha256": "9089e1fcf54edc725e98990eee083b42f390f1629d9434a3ce045e2e6f7f9c1b",
+  "page": "versoes/telao-1.27.7.html",
+  "sha256": "11c7a566532e2192773a8774ad88f0fdf559ee4f42b7d8b3cd5103f2d4b5d290",
   "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
   "notes": [
-    "Clipes: clipar as telas dos amigos e clipar a própria transmissão agora ligam/desligam cada um na sua",
-    "Clipes: novo atalho de teclado configurável para clipar a própria transmissão"
+    "Clipes: no app, o atalho de teclado pra clipar a própria transmissão agora é global de verdade — funciona mesmo com o jogo em primeiro plano e o Telão sem foco"
   ],
   "app": {
-    "version": "1.27.2",
-    "shell": 14,
+    "version": "1.27.7",
+    "shell": 15,
     "electron": "44.9.2",
     "files": {
       "app.asar": {
-        "path": "versoes/app-1.27.2/app.asar",
-        "sha256": "407cd8111ffe68a07ffd45b0d7e217632de566eb0295f021cff560f1865765d7",
-        "size": 773345
+        "path": "versoes/app-1.27.7/app.asar",
+        "sha256": "3d2b9b6ce9ff6929ec07acb7cbb01b301dc6003be8f496c16bf27b8ceb5ab297",
+        "size": 798114
       },
       "telao-audio.exe": {
-        "path": "versoes/app-1.27.2/telao-audio.exe",
+        "path": "versoes/app-1.27.7/telao-audio.exe",
         "sha256": "b9ef8dbf6e702ddf3c9e6f86d7f8d0db47e28b19c384ba946aed10a2f7ca1afe",
         "size": 725504
       }
     }
   },
-  "minVersion": "1.27.6"
+  "minVersion": "1.27.7"
 }
