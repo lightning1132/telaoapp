@@ -1,11 +1,12 @@
 {
-  "version": "1.27.5",
+  "version": "1.27.6",
   "minShell": 14,
-  "page": "versoes/telao-1.27.5.html",
-  "sha256": "ec369b1af9420bb23e96a2529c75b4735611103591cd626614ef49f1932aa143",
+  "page": "versoes/telao-1.27.6.html",
+  "sha256": "9089e1fcf54edc725e98990eee083b42f390f1629d9434a3ce045e2e6f7f9c1b",
   "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
   "notes": [
-    "Clipes: o botão ✂ da própria transmissão agora aparece sempre que você está transmitindo, e liga a opção \"Clipes\" sozinho no primeiro clique"
+    "Clipes: clipar as telas dos amigos e clipar a própria transmissão agora ligam/desligam cada um na sua",
+    "Clipes: novo atalho de teclado configurável para clipar a própria transmissão"
   ],
   "app": {
     "version": "1.27.2",
@@ -24,5 +25,5 @@
       }
     }
   },
-  "minVersion": "1.27.5"
+  "minVersion": "1.27.6"
 }

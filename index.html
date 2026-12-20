@@ -438,6 +438,8 @@ html.wco body:has(#room:not([hidden])) #winTop{display:none}
 #privBtn.on,#pip .pbar #pipPriv.on{background:var(--warn);color:var(--warn-ink);border-color:var(--warn)}
 #pip .pbar #pipClip.on{color:var(--accent)}
 #pip .pbar #pipClip.busy{opacity:.5;pointer-events:none}
+#optClipHotkey{min-width:140px}
+#optClipHotkey.rec{color:var(--accent);border-color:var(--accent)}
 #pip.private{border-color:var(--warn)}
 #pipPrivBox{display:flex;flex-direction:column;gap:4px;padding:0 10px 8px;font-size:11px;color:var(--warn)}
 #pipPrivBox[hidden]{display:none}
@@ -1150,8 +1152,10 @@ html:not(.cinema) #cineChat{display:none}
       </section>
       <section>
         <h3>Clipes</h3>
-        <p class="muted dg-p">Vale para os clipes das telas dos amigos e, enquanto você estiver transmitindo, da sua própria tela.</p>
-        <label class="op-lbl">Duração do clipe
+        <label class="chk"><input type="checkbox" id="optClipFriends"> Clipar as telas dos amigos</label>
+        <label class="chk" style="margin-top:6px"><input type="checkbox" id="optClipSelf"> Clipar a minha transmissão</label>
+        <p class="muted dg-p" style="margin-top:6px">Independentes: dá pra guardar só a sua, só a dos amigos, ou as duas. Clicar no ✂ de uma tela (ou na sua miniatura flutuante) também liga a opção dela sozinha.</p>
+        <label class="op-lbl" style="margin-top:10px">Duração do clipe
           <select id="optClipSecs">
             <option value="15">15 segundos</option>
             <option value="30">30 segundos</option>
@@ -1164,6 +1168,10 @@ html:not(.cinema) #cineChat{display:none}
         </label>
         <label class="chk" style="margin-top:10px"><input type="checkbox" id="optClipAudio"> Gravar o áudio junto</label>
         <p class="muted dg-p" style="margin-top:6px">Clipe já em gravação na hora da troca recomeça do zero com a qualidade ou o áudio novos; a duração vale até para quem já está gravando.</p>
+        <label class="op-lbl" style="margin-top:10px">Atalho para clipar a própria transmissão
+          <button type="button" class="ghost" id="optClipHotkey"></button>
+        </label>
+        <p class="muted dg-p" style="margin-top:6px">Clica no campo e aperta a tecla (ou combinação) que você quer usar. Funciona com o Telão em foco; liga "Clipar a minha transmissão" sozinho no primeiro uso, igual o botão ✂. Não funciona com o jogo em primeiro plano cobrindo a janela do Telão.</p>
       </section>
     </div>
     <div class="pk-foot"><span class="grow"></span><button type="button" class="primary" id="optsClose">Fechar</button></div>
@@ -1223,7 +1231,7 @@ const $ = s => document.querySelector(s);
 /* ---------- Config ---------- */
 /* ---------- Versão ----------
    Fonte única da versão (o app desktop é empacotado com o mesmo número). */
-const TELAO_VERSION = '1.27.5';
+const TELAO_VERSION = '1.27.6';
 // Atualização automática. REQUIRES_SHELL: nível do app desktop que esta página usa (main.js/preload/Telão Audio).
 // Todo mundo fica sempre na versão mais nova, então é sempre o nível do app atual (release.sh confere).
 const REQUIRES_SHELL = 14;
@@ -1231,7 +1239,9 @@ const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/lightning1132/telaoap
 const WEB_URL = 'https://lightning1132.github.io/telaoapp/';           // preenchido no empacotamento (versão web sempre atualizada)
 const JUKEBOX_URL = 'https://lightning1132.github.io/telaoapp/jukebox.html';       // preenchido no empacotamento: player do YouTube e busca da jukebox, no site do Telão
 const CHANGELOG = [
-  ['1.27.5', 'hoje', ['Clipes: o botão ✂ da própria transmissão agora aparece sempre que você está transmitindo (antes só aparecia depois de ligar "Clipes"); clicar nele liga a opção sozinho, igual o das telas dos amigos']],
+  ['1.27.6', 'hoje', ['Clipes: clipar as telas dos amigos e clipar a própria transmissão agora ligam/desligam cada um na sua, em Opções ou pelo ✂ de cada um',
+                     'Clipes: novo atalho de teclado configurável (Opções → Clipes) para clipar a própria transmissão sem precisar do mouse']],
+  ['1.27.5', '20/12', ['Clipes: o botão ✂ da própria transmissão agora aparece sempre que você está transmitindo (antes só aparecia depois de ligar "Clipes"); clicar nele liga a opção sozinho, igual o das telas dos amigos']],
   ['1.27.4', '20/12', ['Clipes: quem transmite também pode clipar a própria tela, com um botão ✂ na miniatura flutuante',
                       'Clipes: duração (15/30/60/120 s), qualidade e se grava o áudio junto agora são configuráveis em Opções']],
   ['1.27.3', '18/12', ['Jukebox: colar o link de uma playlist do YouTube coloca a playlist inteira na fila, de uma vez (até 50 músicas por playlist)']],
@@ -2615,7 +2625,7 @@ function showRoom(){
   $('#pipOverlay').onclick = toggleOverlay;
   syncOverlayBtn();
   $('#pipClip').onclick = clipSelf;
-  $('#clipsBtn').onclick = () => { setClips(false); toast('Clipes desligados: o Telão parou de guardar as telas.'); };
+  $('#clipsBtn').onclick = () => { clipsOffAll(); toast('Clipes desligados: o Telão parou de guardar as telas.'); };
   syncClipBuffers();
   initPip();
   initPrivate();
@@ -6234,9 +6244,16 @@ function syncOpts(){
   $('#optPrivMsg').value = privateMsg();
   renderThemeOpts();
   renderLobbyAvatar();
+  $('#optClipFriends').checked = clipsFriendsOn();
+  $('#optClipSelf').checked = clipsSelfOn();
   $('#optClipSecs').value = String(clipSecs());
   $('#optClipQuality').value = store.get('clipQuality', 'media');
   $('#optClipAudio').checked = clipAudioOn();
+  syncClipHotkeyBtn();
+}
+function syncClipHotkeyBtn(){
+  const b = $('#optClipHotkey');
+  if (b && !b.classList.contains('rec')) b.textContent = hotkeyLabel(clipHotkey());
 }
 function initOpts(){
   for (const [k, q] of Object.entries(CLIP_QUALITY)){
@@ -6245,6 +6262,32 @@ function initOpts(){
   $('#optsBtn').onclick = () => { syncOpts(); $('#opts').hidden = false; };
   $('#optsClose').onclick = () => { $('#opts').hidden = true; };
   $('#opts').onclick = e => { if (e.target === $('#opts')) $('#opts').hidden = true; };
+  $('#optClipFriends').onchange = () => {
+    setClipsFriends($('#optClipFriends').checked);
+    toast('Clipes das telas dos amigos ' + ($('#optClipFriends').checked ? 'ligados' : 'desligados') + '.');
+  };
+  $('#optClipSelf').onchange = () => {
+    setClipsSelf($('#optClipSelf').checked);
+    toast('Clipes da sua transmissão ' + ($('#optClipSelf').checked ? 'ligados' : 'desligados') + '.');
+  };
+  $('#optClipHotkey').onclick = function(){
+    const btn = this;
+    if (btn.classList.contains('rec')) return;
+    btn.classList.add('rec');
+    btn.textContent = 'Aperte a tecla...';
+    const onKey = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape'){ cleanup(); return; }
+      if (e.key === 'Backspace' || e.key === 'Delete'){ store.set('clipHotkey', ''); cleanup(); toast('Atalho de clipe removido.'); return; }
+      const hk = hotkeyFromEvent(e);
+      if (!hk) return;   // só modificador: espera a tecla de verdade
+      store.set('clipHotkey', hk);
+      cleanup();
+      toast('Atalho de clipe: ' + hotkeyLabel(hk) + '.');
+    };
+    function cleanup(){ document.removeEventListener('keydown', onKey, true); btn.classList.remove('rec'); syncClipHotkeyBtn(); }
+    document.addEventListener('keydown', onKey, true);
+  };
   $('#optClipSecs').onchange = () => {
     store.set('clipSecs', +$('#optClipSecs').value);
     refreshClipLabels();
@@ -7006,7 +7049,7 @@ function engineViewBlock(pid, t, codec){
   if ([...relayOut.values()].some(e => e.s === pid)) return 'eu retransmito esta tela';
   if (hiddenIds.has(pid) || t.el.hidden) return 'oculta';
   if (amAway) return 'ausente';
-  if (store.get('clips', false) && !(tp.view && tp.view.from === pid)) return 'clipes ligados';
+  if (clipsFriendsOn() && !(tp.view && tp.view.from === pid)) return 'clipes ligados';
   if (floatState && floatState.pid === pid) return 'janela flutuante';
   if (!t.firstFrame) return 'conectando';
   if (t.el.classList.contains('needs-click')) return 'esperando clique';
@@ -7324,6 +7367,29 @@ const clipAudioOn = () => store.get('clipAudio', true) !== false;
 const clipQuality = () => CLIP_QUALITY[store.get('clipQuality', 'media')] || CLIP_QUALITY.media;
 const clipLabel = () => 'Clipe ' + clipSecs() + ' s';
 const clipTitleText = whose => 'Clipar os últimos ' + clipSecs() + ' segundos' + (whose ? ' ' + whose : '');
+// Clipar as telas dos amigos e clipar a própria transmissão ligam/desligam cada um na sua ('clips' antigo é lido
+// como valor inicial dos dois, pra quem já usava o Telão antes de virarem independentes).
+const clipsFriendsOn = () => !!store.get('clipsFriends', store.get('clips', false));
+const clipsSelfOn = () => !!store.get('clipsSelf', store.get('clips', false));
+// Atalho de teclado pra clipar a própria transmissão sem precisar clicar no ✂. Guardado como "ctrl+shift+f9" etc.
+// Vale com o Telão em foco (a janela do app ou a aba do navegador) — não é um atalho global do sistema.
+const clipHotkey = () => store.get('clipHotkey', '');
+const HOTKEY_KEY_LABEL = {space: 'Espaço', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→'};
+function hotkeyFromEvent(e){
+  const k = e.key.toLowerCase();
+  if (['control', 'alt', 'shift', 'meta'].includes(k)) return null;   // só modificador: espera a tecla de verdade
+  const parts = [];
+  if (e.ctrlKey) parts.push('ctrl');
+  if (e.altKey) parts.push('alt');
+  if (e.shiftKey) parts.push('shift');
+  if (e.metaKey) parts.push('meta');
+  parts.push(k === ' ' ? 'space' : k);
+  return parts.join('+');
+}
+function hotkeyLabel(hk){
+  if (!hk) return 'Nenhum — clique para definir';
+  return hk.split('+').map(p => HOTKEY_KEY_LABEL[p] || (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1))).join(' + ');
+}
 function refreshClipLabel(t){
   if (t.clipLbl) t.clipLbl.textContent = clipLabel();
   if (t.clipBtn) t.clipBtn.title = clipTitleText();
@@ -7332,7 +7398,12 @@ function refreshClipLabels(){
   for (const t of tiles.values()) refreshClipLabel(t);
   if ($('#pipClip')) $('#pipClip').title = clipTitleText('da sua transmissão');
   const b = $('#clipsBtn');
-  if (b) b.title = 'O Telão está guardando os últimos ' + clipSecs() + ' s de cada tela' + (localStream ? ' e da sua transmissão' : '') + '. Clique para desligar.';
+  if (b){
+    const parts = [];
+    if (clipsFriendsOn()) parts.push('as telas dos amigos');
+    if (clipsSelfOn() && localStream) parts.push('a sua transmissão');
+    b.title = 'O Telão está guardando os últimos ' + clipSecs() + ' s de ' + (parts.join(' e ') || 'nada') + '. Clique para desligar tudo.';
+  }
 }
 const EB = {EBML: 0x1A45DFA3, SEGMENT: 0x18538067, CLUSTER: 0x1F43B675, TRACKS: 0x1654AE6B, TRACK: 0xAE, TNUM: 0xD7, TTYPE: 0x83,
             TIMECODE: 0xE7, SIMPLE: 0xA3, GROUP: 0xA0, BLOCK: 0xA1, REF: 0xFB};
@@ -7539,11 +7610,11 @@ function stopClipBuffer(t){
 }
 // A "tela" da própria transmissão: mesma forma de uma tile, para usar as mesmas funções de clipe.
 const selfClip = {clipBuf: null, get clipBtn(){ return $('#pipClip'); }, get video(){ return {srcObject: localStream}; }};
-// Liga/desliga o buffer da própria transmissão conforme a opção "Clipes" e se há transmissão rolando.
+// Liga/desliga o buffer da própria transmissão conforme a opção "Clipar minha transmissão" e se há transmissão rolando.
 function syncSelfClipBuffer(forceRestart){
-  // o botão aparece sempre que há transmissão (igual o ✂ na tela dos amigos); clicar liga "Clipes" sozinho.
+  // o botão aparece sempre que há transmissão (igual o ✂ na tela dos amigos); clicar liga a opção sozinha.
   $('#pipClip').hidden = !localStream;
-  const on = !!store.get('clips', false) && !!localStream;
+  const on = clipsSelfOn() && !!localStream;
   if (!on){ if (selfClip.clipBuf) stopClipBuffer(selfClip); return; }
   // gravar precisa do vídeo de verdade: se o motor fechou a captura do Chromium pra economizar memória, reabre.
   if (engine.share && engine.share.off) engineCapOn(engine.share, 'clipe da própria transmissão').catch(() => {});
@@ -7554,10 +7625,11 @@ function restartAllClipBuffers(){
   for (const t of tiles.values()) if (t.clipBuf) startClipBuffer(t);
   if (selfClip.clipBuf) startClipBuffer(selfClip);
 }
-// Liga/desliga os buffers conforme a opção "Clipes" e as telas visíveis. restartPid: reinicia uma tela (trilha nova).
+// Liga/desliga os buffers conforme "Clipar telas dos amigos"/"Clipar minha transmissão" e as telas visíveis.
+// restartPid: reinicia uma tela (trilha nova).
 function syncClipBuffers(restart, restartPid){
-  const on = !!store.get('clips', false);
-  $('#clipsBtn').hidden = !on;
+  const on = clipsFriendsOn();
+  $('#clipsBtn').hidden = !on && !clipsSelfOn();
   for (const [pid, t] of tiles){
     const want = on && !t.el.hidden && t.video.srcObject && !amAway;
     if (!want){ if (t.clipBuf) stopClipBuffer(t); continue; }
@@ -7566,10 +7638,21 @@ function syncClipBuffers(restart, restartPid){
   syncSelfClipBuffer();
   refreshClipLabels();
 }
-function setClips(on){
-  store.set('clips', !!on);
+function setClipsFriends(on){
+  store.set('clipsFriends', !!on);
   if (on) engineViewSync();   // gravar precisa do vídeo decodificado pelo Chromium
   syncClipBuffers();
+}
+function setClipsSelf(on){
+  store.set('clipsSelf', !!on);
+  syncSelfClipBuffer();
+  refreshClipLabels();
+  $('#clipsBtn').hidden = !clipsFriendsOn() && !clipsSelfOn();
+}
+// Desliga os dois de uma vez (botão "Clipes ligados" da barra de cima).
+function clipsOffAll(){
+  if (clipsFriendsOn()) setClipsFriends(false);
+  if (clipsSelfOn()) setClipsSelf(false);
 }
 // No navegador o Chromium descarta nomes de download com acento; lá o nome sai sem acentos.
 function clipFileName(name, ascii){
@@ -7607,27 +7690,38 @@ function saveClipFrom(holder, displayName){
 function clipTile(pid){
   const t = tiles.get(pid);
   if (!t) return;
-  if (!store.get('clips', false)){
-    setClips(true);
-    toast('Clipes ligados: a partir de agora o Telão guarda os últimos ' + clipSecs() + ' s de cada tela (e da sua, se você estiver transmitindo). Clique no ✂ quando quiser salvar. Desliga no botão "Clipes ligados" lá em cima.', 'ok', 9000);
+  if (!clipsFriendsOn()){
+    setClipsFriends(true);
+    toast('Clipes das telas dos amigos ligados: a partir de agora o Telão guarda os últimos ' + clipSecs() + ' s de cada tela. Clique no ✂ quando quiser salvar. Desliga em Opções, ou no botão "Clipes ligados" lá em cima.', 'ok', 9000);
     return;
   }
   const cb = t.clipBuf;
   if (!cb){ startClipBuffer(t); toast('Começando a guardar esta tela agora. Tente clipar daqui a alguns segundos.', 'warn'); return; }
   saveClipFrom(t, t.nameEl.textContent);
 }
-// Quem transmite clipando a própria tela (botão ✂ na miniatura flutuante).
+// Quem transmite clipando a própria tela (botão ✂ na miniatura flutuante, ou o atalho de teclado).
 function clipSelf(){
   if (!localStream) return;
-  if (!store.get('clips', false)){
-    setClips(true);
-    toast('Clipes ligados: a partir de agora o Telão guarda os últimos ' + clipSecs() + ' s da sua transmissão (e da tela dos amigos). Clique no ✂ quando quiser salvar. Desliga no botão "Clipes ligados" lá em cima.', 'ok', 9000);
+  if (!clipsSelfOn()){
+    setClipsSelf(true);
+    toast('Clipes da sua transmissão ligados: a partir de agora o Telão guarda os últimos ' + clipSecs() + ' s dela. Clique no ✂ (ou use o atalho) quando quiser salvar. Desliga em Opções, ou no botão "Clipes ligados" lá em cima.', 'ok', 9000);
     return;
   }
   const cb = selfClip.clipBuf;
   if (!cb){ startClipBuffer(selfClip); toast('Começando a guardar a sua transmissão agora. Tente clipar daqui a alguns segundos.', 'warn'); return; }
   saveClipFrom(selfClip, myName || 'eu');
 }
+// Atalho de teclado: clica o ✂ da própria transmissão sem precisar do mouse. Só vale com o Telão em foco, e não
+// enquanto o atalho está sendo (re)definido em Opções, nem digitando em algum campo.
+document.addEventListener('keydown', e => {
+  const hk = clipHotkey();
+  if (!hk || e.repeat) return;
+  const hkBtn = $('#optClipHotkey');
+  if (hkBtn && hkBtn.classList.contains('rec')) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+  if (hotkeyFromEvent(e) === hk){ e.preventDefault(); clipSelf(); }
+});
 function clipSaved(info, seconds){
   if (!info || !info.ok){ toast('Não consegui salvar o clipe' + (info && info.error ? ' (' + info.error + ')' : '') + '.', 'warn'); return; }
   statsCount('cl');
@@ -8903,7 +8997,7 @@ async function runPerf(){
 function perfContext(){
   const q = QUALITY[currentQ()];
   return {sharing: !!localStream, quality: q.label, target: q.fps, codec: currentCodec(), private: privateOn, fast: fastCapture,
-    tiles: tiles.size, hidden: hiddenIds.size, relaying: relayOut.size, members: members.length, clips: !!store.get('clips', false)};
+    tiles: tiles.size, hidden: hiddenIds.size, relaying: relayOut.size, members: members.length, clipsFriends: clipsFriendsOn(), clipsSelf: clipsSelfOn()};
 }
 // ---------- resumo ----------
 const avg = v => v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
@@ -8917,7 +9011,8 @@ function perfSummary(run){
   const c = run.ctx;
   L.push('Medição de uso real: ' + Math.round((Date.now() - run.t0) / 1000) + ' s · ' + new Date(run.t0).toLocaleString('pt-BR'));
   L.push('Situação: ' + (c.sharing ? 'transmitindo (' + c.quality + ', ' + c.codec + (c.private ? ', tela privada' : '') + (c.fast ? ', modo rápido' : '') + ')' : 'sem transmitir') +
-    ' · assistindo ' + (c.tiles - c.hidden) + (c.hidden ? ' (+' + c.hidden + ' ocultas)' : '') + (c.relaying ? ' · repassando ' + c.relaying : '') + (c.clips ? ' · clipes ligados' : '') + ' · ' + c.members + ' na sala');
+    ' · assistindo ' + (c.tiles - c.hidden) + (c.hidden ? ' (+' + c.hidden + ' ocultas)' : '') + (c.relaying ? ' · repassando ' + c.relaying : '') +
+    (c.clipsFriends || c.clipsSelf ? ' · clipes ligados (' + [c.clipsFriends && 'amigos', c.clipsSelf && 'própria tela'].filter(Boolean).join(' + ') + ')' : '') + ' · ' + c.members + ' na sala');
   // processos (app)
   if (run.procs.length){
     const cores = run.procs[0].cores || 1;
