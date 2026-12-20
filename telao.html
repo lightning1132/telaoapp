@@ -436,6 +436,8 @@ html.wco body:has(#room:not([hidden])) #winTop{display:none}
 #pip .pnote{padding:0 10px 8px;font-size:11.5px;line-height:1.35;color:var(--muted)}
 #pip.mini .pnote{display:none}
 #privBtn.on,#pip .pbar #pipPriv.on{background:var(--warn);color:var(--warn-ink);border-color:var(--warn)}
+#pip .pbar #pipClip.on{color:var(--accent)}
+#pip .pbar #pipClip.busy{opacity:.5;pointer-events:none}
 #pip.private{border-color:var(--warn)}
 #pipPrivBox{display:flex;flex-direction:column;gap:4px;padding:0 10px 8px;font-size:11px;color:var(--warn)}
 #pipPrivBox[hidden]{display:none}
@@ -1008,6 +1010,7 @@ html:not(.cinema) #cineChat{display:none}
   <video id="pipVideo" autoplay playsinline muted></video>
   <div class="fx" id="pipFx"></div>
   <div class="pbar" title="Arraste para mover"><span class="rec"></span><span id="pipTxt">Transmitindo</span><span class="grow"></span>
+    <button class="ghost" id="pipClip" hidden title="Clipar os últimos 30 segundos da sua transmissão"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 7.5L20 18M8.5 16.5L20 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <button class="ghost" id="pipPriv" title="Tela privada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
     <button class="ghost" id="pipFlip" hidden title="Trocar câmera frontal/traseira"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
     <button class="ghost" id="pipOverlay" hidden title="Reações por cima do jogo: ligado. Clique para desligar."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg></button>
@@ -1144,6 +1147,23 @@ html:not(.cinema) #cineChat{display:none}
         <h3>Retransmissão</h3>
         <label class="chk"><input type="checkbox" id="optRelay"> Permitir que eu retransmita para amigos</label>
         <p class="muted dg-p" style="margin-top:6px">Quando a internet de quem transmite está no limite, ou alguém não consegue receber direto, o Telão pede a quem já está assistindo para repassar o vídeo. Gasta o seu upload e a sua placa de vídeo enquanto estiver repassando. Dá pra parar a qualquer momento.</p>
+      </section>
+      <section>
+        <h3>Clipes</h3>
+        <p class="muted dg-p">Vale para os clipes das telas dos amigos e, enquanto você estiver transmitindo, da sua própria tela.</p>
+        <label class="op-lbl">Duração do clipe
+          <select id="optClipSecs">
+            <option value="15">15 segundos</option>
+            <option value="30">30 segundos</option>
+            <option value="60">60 segundos</option>
+            <option value="120">120 segundos</option>
+          </select>
+        </label>
+        <label class="op-lbl" style="margin-top:10px">Qualidade do clipe
+          <select id="optClipQuality"></select>
+        </label>
+        <label class="chk" style="margin-top:10px"><input type="checkbox" id="optClipAudio"> Gravar o áudio junto</label>
+        <p class="muted dg-p" style="margin-top:6px">Clipe já em gravação na hora da troca recomeça do zero com a qualidade ou o áudio novos; a duração vale até para quem já está gravando.</p>
       </section>
     </div>
     <div class="pk-foot"><span class="grow"></span><button type="button" class="primary" id="optsClose">Fechar</button></div>
@@ -2591,6 +2611,7 @@ function showRoom(){
   $('#pipStop').onclick = stopShare;
   $('#pipOverlay').onclick = toggleOverlay;
   syncOverlayBtn();
+  $('#pipClip').onclick = clipSelf;
   $('#clipsBtn').onclick = () => { setClips(false); toast('Clipes desligados: o Telão parou de guardar as telas.'); };
   syncClipBuffers();
   initPip();
@@ -3600,12 +3621,14 @@ async function startShare(pre){
   updatePip();
   if (useEngine) engageEngine(chosen, s).catch(() => {});
   setTimeout(() => autoProbeH264().catch(() => {}), 8000);
+  syncSelfClipBuffer();
 }
 
 function stopShare(){
   if (!localStream) return;
   statsSave(); statsGame = null;
   engineShareEnd('transmissão parou', false);
+  stopClipBuffer(selfClip);
   localStream.getTracks().forEach(t => t.stop());
   localStream = null;
   cameraShareOn = false;
@@ -3740,6 +3763,7 @@ function swapOutgoingVideo(){
     for (const snd of pc.getSenders()) if (snd.track && snd.track.kind === 'video' && snd.track !== vt) snd.replaceTrack(vt).then(() => applyQuality(pc, pid)).catch(() => {});
   }
   syncPipVideo();
+  syncSelfClipBuffer(true);   // a trilha de vídeo pode ter mudado (câmera, tela privada, motor): recomeça o buffer do clipe
 }
 // Captura normal de reserva enquanto todo mundo está no motor: pequena e a poucos quadros por segundo (é o que a miniatura mostra).
 const PIP_STANDBY = {w: 480, h: 270, fps: 12};
@@ -4632,7 +4656,7 @@ function buildTile(pid){
     '<div class="rx-panel" hidden><div class="stk-grid"></div><div class="rx-pfoot"><button type="button" class="ghost add">+ Adicionar figurinha</button>' +
     '<button type="button" class="ghost edit">Personalizar barra</button></div></div>' +
     '<div class="tbar">' +
-    '<button class="clip" title="Clipar os últimos 30 segundos">' + ICON.clip + 'Clipe 30 s</button><span class="grow"></span>' +
+    '<button class="clip" title="Clipar os últimos 30 segundos">' + ICON.clip + '<span class="clip-lbl">Clipe 30 s</span></button><span class="grow"></span>' +
     '<span class="tgrp tvol"><button class="mute" title="Mudo">' + ICON.vol + '</button>' +
     '<input type="range" min="0" max="100" class="vol" title="Volume"></span>' +
     '<span class="tgrp">' +
@@ -4654,9 +4678,11 @@ function buildTile(pid){
     msgEl: el.querySelector('.tmsg'),
     fxEl: el.querySelector('.fx'),
     clipBtn: el.querySelector('.clip'),
+    clipLbl: el.querySelector('.clip-lbl'),
     muteBtn: el.querySelector('.mute'),
     vol: el.querySelector('.vol'),
   };
+  refreshClipLabel(t);
   const v = store.get('vol', 80);
   t.vol.value = v; t.video.volume = v / 100;
   const syncMute = () => { t.muteBtn.innerHTML = t.video.muted || t.video.volume === 0 ? ICON.mute : ICON.vol; };
@@ -6205,11 +6231,32 @@ function syncOpts(){
   $('#optPrivMsg').value = privateMsg();
   renderThemeOpts();
   renderLobbyAvatar();
+  $('#optClipSecs').value = String(clipSecs());
+  $('#optClipQuality').value = store.get('clipQuality', 'media');
+  $('#optClipAudio').checked = clipAudioOn();
 }
 function initOpts(){
+  for (const [k, q] of Object.entries(CLIP_QUALITY)){
+    const o = document.createElement('option'); o.value = k; o.textContent = q.label; $('#optClipQuality').appendChild(o);
+  }
   $('#optsBtn').onclick = () => { syncOpts(); $('#opts').hidden = false; };
   $('#optsClose').onclick = () => { $('#opts').hidden = true; };
   $('#opts').onclick = e => { if (e.target === $('#opts')) $('#opts').hidden = true; };
+  $('#optClipSecs').onchange = () => {
+    store.set('clipSecs', +$('#optClipSecs').value);
+    refreshClipLabels();
+    toast('Duração do clipe: ' + clipSecs() + ' s. Vale até para quem já está gravando.');
+  };
+  $('#optClipQuality').onchange = () => {
+    store.set('clipQuality', $('#optClipQuality').value);
+    restartAllClipBuffers();
+    toast('Qualidade do clipe alterada: quem já estava gravando recomeçou do zero.');
+  };
+  $('#optClipAudio').onchange = () => {
+    store.set('clipAudio', $('#optClipAudio').checked);
+    restartAllClipBuffers();
+    toast('Áudio do clipe ' + ($('#optClipAudio').checked ? 'ligado' : 'desligado') + ': quem já estava gravando recomeçou do zero.');
+  };
   $('#optRelay').onchange = () => {
     store.set('relayOk', $('#optRelay').checked);
     if (!$('#optRelay').checked) for (const s of new Set([...relayOut.values()].map(e => e.s))) relayStopFor(s, true);
@@ -6842,7 +6889,8 @@ function engineSyncStandby(){
     if (pausedBy.get(pid) && !isRelayHub(pid)) continue;
     if (E.links.has(pid)) inEngine++; else normal++;
   }
-  const wantLow = !normal && inEngine > 0 && !privateOn, now = Date.now();
+  // clipando a própria transmissão: nunca reduz a captura nem fecha o Chromium (o clipe precisa de quadro de verdade).
+  const wantLow = !normal && inEngine > 0 && !privateOn && !selfClip.clipBuf, now = Date.now();
   if (!wantLow && E.off){ engineCapOn(E, privateOn ? 'tela privada' : normal ? 'alguém fora do motor' : 'ninguém no motor'); return; }
   if (!wantLow){
     E.lowAt = 0;
@@ -7254,13 +7302,35 @@ function showReact(streamerId, item, who, fromId){
   box.appendChild(el);
 }
 
-/* ---------- Clipes dos últimos 30 s ----------
-   Cada tela visível é gravada continuamente (WebM). O Chromium abre um bloco ("cluster") novo a cada
-   quadro-chave (pedimos um a cada 2 s); o clipe é o cabeçalho + os blocos dos últimos ~30 s,
-   com o relógio de cada bloco zerado no início. Nada é recodificado na hora de salvar. */
-const CLIP_SECONDS = 30, CLIP_KEEP_MS = 36000;
+/* ---------- Clipes ----------
+   Cada tela visível (e, transmitindo, a própria tela) é gravada continuamente (WebM). O Chromium abre um
+   bloco ("cluster") novo a cada quadro-chave (pedimos um a cada 2 s); o clipe é o cabeçalho + os blocos dos
+   últimos N segundos (duração configurável em Opções), com o relógio de cada bloco zerado no início.
+   Nada é recodificado na hora de salvar. */
+const CLIP_SECONDS = 30;
+const CLIP_DURATIONS = [15, 30, 60, 120];
+const CLIP_QUALITY = {
+  eco:   {label: 'Econômica · 3 Mbps (arquivo menor)', vkbps: 3000},
+  media: {label: 'Média · 6 Mbps (padrão)', vkbps: 6000},
+  alta:  {label: 'Alta · 12 Mbps (mais nítido, arquivo maior)', vkbps: 12000},
+};
 // (window.__clipSecs: só nos testes, para não esperar 40 s de gravação)
-const clipSecs = () => window.__clipSecs || CLIP_SECONDS, clipKeepMs = () => window.__clipSecs ? (window.__clipSecs + 6) * 1000 : CLIP_KEEP_MS;
+const clipSecs = () => window.__clipSecs || (CLIP_DURATIONS.includes(+store.get('clipSecs', CLIP_SECONDS)) ? +store.get('clipSecs', CLIP_SECONDS) : CLIP_SECONDS);
+const clipKeepMs = () => (clipSecs() + 6) * 1000;
+const clipAudioOn = () => store.get('clipAudio', true) !== false;
+const clipQuality = () => CLIP_QUALITY[store.get('clipQuality', 'media')] || CLIP_QUALITY.media;
+const clipLabel = () => 'Clipe ' + clipSecs() + ' s';
+const clipTitleText = whose => 'Clipar os últimos ' + clipSecs() + ' segundos' + (whose ? ' ' + whose : '');
+function refreshClipLabel(t){
+  if (t.clipLbl) t.clipLbl.textContent = clipLabel();
+  if (t.clipBtn) t.clipBtn.title = clipTitleText();
+}
+function refreshClipLabels(){
+  for (const t of tiles.values()) refreshClipLabel(t);
+  if ($('#pipClip')) $('#pipClip').title = clipTitleText('da sua transmissão');
+  const b = $('#clipsBtn');
+  if (b) b.title = 'O Telão está guardando os últimos ' + clipSecs() + ' s de cada tela' + (localStream ? ' e da sua transmissão' : '') + '. Clique para desligar.';
+}
 const EB = {EBML: 0x1A45DFA3, SEGMENT: 0x18538067, CLUSTER: 0x1F43B675, TRACKS: 0x1654AE6B, TRACK: 0xAE, TNUM: 0xD7, TTYPE: 0x83,
             TIMECODE: 0xE7, SIMPLE: 0xA3, GROUP: 0xA0, BLOCK: 0xA1, REF: 0xFB};
 const EB_TOP = new Set([EB.CLUSTER, 0x1C53BB6B /*Cues*/, 0x1254C367 /*Tags*/, 0x114D9B74 /*SeekHead*/, 0x1549A966 /*Info*/, EB.TRACKS, EB.SEGMENT, EB.EBML]);
@@ -7427,19 +7497,20 @@ function clipMime(withAudio){
   const opts = withAudio ? ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'] : ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
   return opts.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || null;
 }
+// t: uma tile (tela de um amigo) ou o selfClip (a própria transmissão) — mesma forma: .video.srcObject, .clipBuf, .clipBtn.
 function startClipBuffer(t){
   stopClipBuffer(t);
   const stream = t.video.srcObject;
   if (!stream || !window.MediaRecorder) return;
   const vt = stream.getVideoTracks().filter(x => x.readyState === 'live');
   if (!vt.length) return;
-  const tracks = [...vt, ...stream.getAudioTracks().filter(x => x.readyState === 'live')];
+  const tracks = [...vt, ...(clipAudioOn() ? stream.getAudioTracks().filter(x => x.readyState === 'live') : [])];
   const mime = clipMime(tracks.length > vt.length);
   if (!mime) return;
   const ring = new WebmRing();
   let rec;
   try{
-    rec = new MediaRecorder(new MediaStream(tracks), {mimeType: mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000, videoKeyFrameIntervalDuration: 2000});
+    rec = new MediaRecorder(new MediaStream(tracks), {mimeType: mime, videoBitsPerSecond: clipQuality().vkbps * 1000, audioBitsPerSecond: 128000, videoKeyFrameIntervalDuration: 2000});
   }catch{ return; }
   const cb = {rec, ring, stream, started: Date.now(), chain: Promise.resolve()};
   rec.ondataavailable = e => {
@@ -7455,13 +7526,29 @@ function startClipBuffer(t){
   rec.onerror = () => setTimeout(() => { if (t.clipBuf === cb) startClipBuffer(t); }, 1000);
   try{ rec.start(500); }catch{ return; }
   t.clipBuf = cb;
-  t.clipBtn.classList.add('on');
+  if (t.clipBtn) t.clipBtn.classList.add('on');
 }
 function stopClipBuffer(t){
   const cb = t.clipBuf;
   t.clipBuf = null;
   if (t.clipBtn) t.clipBtn.classList.remove('on');
   if (cb){ try{ cb.rec.ondataavailable = null; if (cb.rec.state !== 'inactive') cb.rec.stop(); }catch{} }
+}
+// A "tela" da própria transmissão: mesma forma de uma tile, para usar as mesmas funções de clipe.
+const selfClip = {clipBuf: null, get clipBtn(){ return $('#pipClip'); }, get video(){ return {srcObject: localStream}; }};
+// Liga/desliga o buffer da própria transmissão conforme a opção "Clipes" e se há transmissão rolando.
+function syncSelfClipBuffer(forceRestart){
+  const on = !!store.get('clips', false) && !!localStream;
+  $('#pipClip').hidden = !on;
+  if (!on){ if (selfClip.clipBuf) stopClipBuffer(selfClip); return; }
+  // gravar precisa do vídeo de verdade: se o motor fechou a captura do Chromium pra economizar memória, reabre.
+  if (engine.share && engine.share.off) engineCapOn(engine.share, 'clipe da própria transmissão').catch(() => {});
+  if (!selfClip.clipBuf || forceRestart) startClipBuffer(selfClip);
+}
+// Reinicia todos os buffers já em gravação (tiles + a própria transmissão) — usado quando qualidade/áudio mudam.
+function restartAllClipBuffers(){
+  for (const t of tiles.values()) if (t.clipBuf) startClipBuffer(t);
+  if (selfClip.clipBuf) startClipBuffer(selfClip);
 }
 // Liga/desliga os buffers conforme a opção "Clipes" e as telas visíveis. restartPid: reinicia uma tela (trilha nova).
 function syncClipBuffers(restart, restartPid){
@@ -7472,6 +7559,8 @@ function syncClipBuffers(restart, restartPid){
     if (!want){ if (t.clipBuf) stopClipBuffer(t); continue; }
     if (!t.clipBuf || (restart && pid === restartPid)) startClipBuffer(t);
   }
+  syncSelfClipBuffer();
+  refreshClipLabels();
 }
 function setClips(on){
   store.set('clips', !!on);
@@ -7486,30 +7575,23 @@ function clipFileName(name, ascii){
   if (ascii){ safe = safe.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '') || 'tela'; app = 'Telao'; }
   return app + ' - ' + safe + ' - ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + '-' + z(d.getMinutes()) + '-' + z(d.getSeconds()) + '.webm';
 }
-function clipTile(pid){
-  const t = tiles.get(pid);
-  if (!t) return;
-  if (!store.get('clips', false)){
-    setClips(true);
-    toast('Clipes ligados: a partir de agora o Telão guarda os últimos 30 s de cada tela. Clique no ✂ quando quiser salvar. Desliga no botão "Clipes ligados" lá em cima.', 'ok', 9000);
-    return;
-  }
-  const cb = t.clipBuf;
-  if (!cb){ startClipBuffer(t); toast('Começando a guardar esta tela agora. Tente clipar daqui a alguns segundos.', 'warn'); return; }
-  t.clipBtn.classList.add('busy');
+// Pede o clipe pronto ao buffer (holder: uma tile ou o selfClip) e salva, com o nome dado.
+function saveClipFrom(holder, displayName){
+  const cb = holder.clipBuf;
+  if (holder.clipBtn) holder.clipBtn.classList.add('busy');
   // pede o pedaço em andamento pra incluir até o último instante
   try{ cb.rec.requestData(); }catch{}
   setTimeout(() => cb.chain.then(() => {
-    t.clipBtn.classList.remove('busy');
+    if (holder.clipBtn) holder.clipBtn.classList.remove('busy');
     const c = cb.ring.clip(clipSecs());
-    if (!c || c.seconds < 1){ toast('Ainda não tem vídeo suficiente guardado desta tela. Tente de novo em alguns segundos.', 'warn'); return; }
+    if (!c || c.seconds < 1){ toast('Ainda não tem vídeo suficiente guardado. Tente de novo em alguns segundos.', 'warn'); return; }
     if (DESKTOP && window.telaoDesktop.saveClip){
       // No app: o processo principal grava direto em Vídeos\Telão, com o nome completo.
-      const name = clipFileName(t.nameEl.textContent, false);
+      const name = clipFileName(displayName, false);
       return c.blob.arrayBuffer().then(ab => window.telaoDesktop.saveClip(name, ab)).then(info => clipSaved(info, c.seconds))
         .catch(() => toast('Não consegui salvar o clipe.', 'warn'));
     }
-    const name = clipFileName(t.nameEl.textContent, true);
+    const name = clipFileName(displayName, true);
     const url = URL.createObjectURL(c.blob);
     const a = document.createElement('a'); a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
@@ -7517,6 +7599,30 @@ function clipTile(pid){
     toast('Clipe de ' + Math.round(c.seconds) + ' s salvo nos Downloads: ' + name);
     statsCount('cl');
   }), 700);
+}
+function clipTile(pid){
+  const t = tiles.get(pid);
+  if (!t) return;
+  if (!store.get('clips', false)){
+    setClips(true);
+    toast('Clipes ligados: a partir de agora o Telão guarda os últimos ' + clipSecs() + ' s de cada tela (e da sua, se você estiver transmitindo). Clique no ✂ quando quiser salvar. Desliga no botão "Clipes ligados" lá em cima.', 'ok', 9000);
+    return;
+  }
+  const cb = t.clipBuf;
+  if (!cb){ startClipBuffer(t); toast('Começando a guardar esta tela agora. Tente clipar daqui a alguns segundos.', 'warn'); return; }
+  saveClipFrom(t, t.nameEl.textContent);
+}
+// Quem transmite clipando a própria tela (botão ✂ na miniatura flutuante).
+function clipSelf(){
+  if (!localStream) return;
+  if (!store.get('clips', false)){
+    setClips(true);
+    toast('Clipes ligados: a partir de agora o Telão guarda os últimos ' + clipSecs() + ' s da sua transmissão (e da tela dos amigos). Clique no ✂ quando quiser salvar. Desliga no botão "Clipes ligados" lá em cima.', 'ok', 9000);
+    return;
+  }
+  const cb = selfClip.clipBuf;
+  if (!cb){ startClipBuffer(selfClip); toast('Começando a guardar a sua transmissão agora. Tente clipar daqui a alguns segundos.', 'warn'); return; }
+  saveClipFrom(selfClip, myName || 'eu');
 }
 function clipSaved(info, seconds){
   if (!info || !info.ok){ toast('Não consegui salvar o clipe' + (info && info.error ? ' (' + info.error + ')' : '') + '.', 'warn'); return; }
