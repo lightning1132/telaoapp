@@ -1,11 +1,12 @@
 {
-  "version": "1.27.3",
+  "version": "1.27.4",
   "minShell": 14,
-  "page": "versoes/telao-1.27.3.html",
-  "sha256": "c2122b3d199bb055ca92c6e88ff51dca588dd9c5ee03adcd9ce711abd1e66a96",
+  "page": "versoes/telao-1.27.4.html",
+  "sha256": "092190f1db3b74d830f0c5436c717490dacdfa5b5b79748cfd0f74f4e2c4ab56",
   "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
   "notes": [
-    "Jukebox: colar o link de uma playlist do YouTube coloca a playlist inteira na fila, de uma vez (até 50 músicas por playlist)"
+    "Clipes: quem transmite também pode clipar a própria tela, com um botão ✂ na miniatura flutuante",
+    "Clipes: duração (15/30/60/120 s), qualidade e se grava o áudio junto agora são configuráveis em Opções"
   ],
   "app": {
     "version": "1.27.2",
@@ -24,5 +25,5 @@
       }
     }
   },
-  "minVersion": "1.27.3"
+  "minVersion": "1.27.4"
 }
