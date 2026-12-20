@@ -1223,7 +1223,7 @@ const $ = s => document.querySelector(s);
 /* ---------- Config ---------- */
 /* ---------- Versão ----------
    Fonte única da versão (o app desktop é empacotado com o mesmo número). */
-const TELAO_VERSION = '1.27.4';
+const TELAO_VERSION = '1.27.5';
 // Atualização automática. REQUIRES_SHELL: nível do app desktop que esta página usa (main.js/preload/Telão Audio).
 // Todo mundo fica sempre na versão mais nova, então é sempre o nível do app atual (release.sh confere).
 const REQUIRES_SHELL = 14;
@@ -1231,7 +1231,8 @@ const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/lightning1132/telaoap
 const WEB_URL = 'https://lightning1132.github.io/telaoapp/';           // preenchido no empacotamento (versão web sempre atualizada)
 const JUKEBOX_URL = 'https://lightning1132.github.io/telaoapp/jukebox.html';       // preenchido no empacotamento: player do YouTube e busca da jukebox, no site do Telão
 const CHANGELOG = [
-  ['1.27.4', 'hoje', ['Clipes: quem transmite também pode clipar a própria tela, com um botão ✂ na miniatura flutuante',
+  ['1.27.5', 'hoje', ['Clipes: o botão ✂ da própria transmissão agora aparece sempre que você está transmitindo (antes só aparecia depois de ligar "Clipes"); clicar nele liga a opção sozinho, igual o das telas dos amigos']],
+  ['1.27.4', '20/12', ['Clipes: quem transmite também pode clipar a própria tela, com um botão ✂ na miniatura flutuante',
                       'Clipes: duração (15/30/60/120 s), qualidade e se grava o áudio junto agora são configuráveis em Opções']],
   ['1.27.3', '18/12', ['Jukebox: colar o link de uma playlist do YouTube coloca a playlist inteira na fila, de uma vez (até 50 músicas por playlist)']],
   ['1.27.2', '11/11', ['Jukebox: com o painel da música aberto, o cartão de controle e o vídeo em miniatura ficam no espaço livre do painel, sem cobrir nenhuma tela. Fechando o painel, o cartão volta a flutuar onde estava',
@@ -7540,8 +7541,9 @@ function stopClipBuffer(t){
 const selfClip = {clipBuf: null, get clipBtn(){ return $('#pipClip'); }, get video(){ return {srcObject: localStream}; }};
 // Liga/desliga o buffer da própria transmissão conforme a opção "Clipes" e se há transmissão rolando.
 function syncSelfClipBuffer(forceRestart){
+  // o botão aparece sempre que há transmissão (igual o ✂ na tela dos amigos); clicar liga "Clipes" sozinho.
+  $('#pipClip').hidden = !localStream;
   const on = !!store.get('clips', false) && !!localStream;
-  $('#pipClip').hidden = !on;
   if (!on){ if (selfClip.clipBuf) stopClipBuffer(selfClip); return; }
   // gravar precisa do vídeo de verdade: se o motor fechou a captura do Chromium pra economizar memória, reabre.
   if (engine.share && engine.share.off) engineCapOn(engine.share, 'clipe da própria transmissão').catch(() => {});
