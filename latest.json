@@ -1,11 +1,11 @@
 {
-  "version": "1.27.7",
+  "version": "1.27.8",
   "minShell": 14,
-  "page": "versoes/telao-1.27.7.html",
-  "sha256": "11c7a566532e2192773a8774ad88f0fdf559ee4f42b7d8b3cd5103f2d4b5d290",
+  "page": "versoes/telao-1.27.8.html",
+  "sha256": "7974bcd713d7f66c3d0416d3fcf68da5fabe96f90a30c5ab7db14c078ac1af95",
   "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
   "notes": [
-    "Clipes: no app, o atalho de teclado pra clipar a própria transmissão agora é global de verdade — funciona mesmo com o jogo em primeiro plano e o Telão sem foco"
+    "Transmitir câmera agora é uma opção explícita no PC (app e navegador): no ▾ ao lado de \"Compartilhar tela\", escolha \"Câmera\" em Fonte"
   ],
   "app": {
     "version": "1.27.7",
@@ -24,5 +24,5 @@
       }
     }
   },
-  "minVersion": "1.27.7"
+  "minVersion": "1.27.8"
 }

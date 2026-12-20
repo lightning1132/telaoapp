@@ -967,9 +967,11 @@ html:not(.cinema) #cineChat{display:none}
 <div id="winTop" aria-hidden="true"><svg class="logo" viewBox="0 0 100 100" style="width:22px;height:22px"><rect x="2" y="2" width="96" height="96" rx="24" style="fill:var(--panel2)"/><path d="M27 25c7-9 15-9 23 0s16 9 23 0" style="fill:none;stroke:var(--accent);stroke-width:8;stroke-linecap:round"/><rect x="18" y="38" width="64" height="42" rx="9" style="fill:none;stroke:var(--text);stroke-width:7"/><path d="M40 88h20" style="stroke:var(--text);stroke-width:7;stroke-linecap:round"/></svg><span class="wm" style="font-size:16px">tel<span>ã</span>o</span></div>
 
 <div id="shareMenu" class="pop" hidden role="dialog" aria-label="Opções da transmissão">
+  <div class="pgrp" id="smSource" hidden><h4>Fonte</h4><select id="shareSource" aria-label="De onde vem o vídeo que você transmite"><option value="tela">Tela</option><option value="camera">Câmera</option></select></div>
   <div class="pgrp"><h4>Qualidade</h4><select id="quality" aria-label="Qualidade da sua transmissão"></select></div>
   <div class="pgrp" id="smAudio"><h4>Som</h4><select id="audioSrc" aria-label="Qual áudio vai junto com a sua tela"></select></div>
   <div class="pgrp" id="smAudioApp" hidden><h4>Som</h4><span class="muted">Você escolhe o som junto com a janela, na hora de compartilhar.</span></div>
+  <div class="pgrp" id="smAudioCam" hidden><h4>Som</h4><span class="muted">Vai o som do seu microfone padrão, com cancelamento de eco.</span></div>
   <div class="pgrp"><h4>Formato preferido</h4><select id="codec" aria-label="Codec de vídeo. H.264 usa a placa de vídeo na maioria dos PCs, o que libera o processador."></select></div>
   <div class="pnote">O formato que cada amigo recebe (H.264, H.265, AV1) é ajustado sozinho conforme o que o aparelho dele aguenta.</div>
 </div>
@@ -1231,7 +1233,7 @@ const $ = s => document.querySelector(s);
 /* ---------- Config ---------- */
 /* ---------- Versão ----------
    Fonte única da versão (o app desktop é empacotado com o mesmo número). */
-const TELAO_VERSION = '1.27.7';
+const TELAO_VERSION = '1.27.8';
 // Atualização automática. REQUIRES_SHELL: nível do app desktop que esta página usa (main.js/preload/Telão Audio).
 // Todo mundo fica sempre na versão mais nova, então é sempre o nível do app atual (release.sh confere).
 const REQUIRES_SHELL = 14;
@@ -1239,7 +1241,8 @@ const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/lightning1132/telaoap
 const WEB_URL = 'https://lightning1132.github.io/telaoapp/';           // preenchido no empacotamento (versão web sempre atualizada)
 const JUKEBOX_URL = 'https://lightning1132.github.io/telaoapp/jukebox.html';       // preenchido no empacotamento: player do YouTube e busca da jukebox, no site do Telão
 const CHANGELOG = [
-  ['1.27.7', 'hoje', ['Clipes: no app, o atalho de teclado pra clipar a própria transmissão agora é global de verdade — funciona mesmo com o jogo em primeiro plano e o Telão sem foco (precisa do app 1.27.7; na versão web continua valendo só com a aba em foco)']],
+  ['1.27.8', 'hoje', ['Transmitir câmera agora é uma opção explícita no PC (app e navegador): no ▾ ao lado de "Compartilhar tela", escolha "Câmera" em Fonte — antes só rodava sozinho no celular, quando não dava pra compartilhar tela']],
+  ['1.27.7', '20/12', ['Clipes: no app, o atalho de teclado pra clipar a própria transmissão agora é global de verdade — funciona mesmo com o jogo em primeiro plano e o Telão sem foco (precisa do app 1.27.7; na versão web continua valendo só com a aba em foco)']],
   ['1.27.6', '20/12', ['Clipes: clipar as telas dos amigos e clipar a própria transmissão agora ligam/desligam cada um na sua, em Opções ou pelo ✂ de cada um',
                      'Clipes: novo atalho de teclado configurável (Opções → Clipes) para clipar a própria transmissão sem precisar do mouse']],
   ['1.27.5', '20/12', ['Clipes: o botão ✂ da própria transmissão agora aparece sempre que você está transmitindo (antes só aparecia depois de ligar "Clipes"); clicar nele liga a opção sozinho, igual o das telas dos amigos']],
@@ -1611,6 +1614,25 @@ const canCameraShare = !!(navigator.mediaDevices && navigator.mediaDevices.getUs
 // No celular o CSS trata a transmissão como "só assistir"; isso reabre o botão de
 // transmitir e o pip quando o único jeito de transmitir ali é pela câmera.
 if (!canScreenShare && canCameraShare) document.documentElement.classList.add('cam-ok');
+// Fonte escolhida para transmitir (PC: tela ou câmera, quando os dois são possíveis; no celular é sempre câmera).
+let shareSource = store.get('shareSource', 'tela');
+const wantsCamera = () => canCameraShare && (!canScreenShare || shareSource === 'camera');
+const SCREEN_ICON = '<svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+const CAM_ICON = '<svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>';
+function syncShareLabel(){
+  const cam = wantsCamera();
+  $('#shareBtn').innerHTML = (cam ? CAM_ICON : SCREEN_ICON) + '<span>' + (cam ? 'Transmitir câmera' : 'Compartilhar tela') + '</span>';
+  $('#emptyShare').innerHTML = (cam ? CAM_ICON : SCREEN_ICON) + (cam ? 'Transmitir minha câmera' : 'Compartilhar minha tela');
+  $('#emptySub').textContent = cam
+    ? 'Quem transmitir aparece aqui na hora. A call de voz continua onde vocês já estão; aqui é só o vídeo.'
+    : 'Quem compartilhar a tela aparece aqui na hora. A call de voz continua onde vocês já estão; aqui é só o vídeo.';
+}
+function syncAudioGroups(){
+  const cam = wantsCamera();
+  $('#smAudio').hidden = DESKTOP || cam;      // no app, o som é escolhido no seletor de janelas; na câmera, é sempre o microfone
+  $('#smAudioApp').hidden = !DESKTOP || cam;
+  $('#smAudioCam').hidden = !cam;
+}
 let members = [];
 let focusId = null;
 const JB_TILE = 'jb:video';   // focusId da tela da jukebox
@@ -1651,6 +1673,7 @@ function syncShareUi(){
   $('#live').hidden = !on;
   $('#pipFlip').hidden = !cameraShareOn;
   document.documentElement.classList.toggle('cam-live', cameraShareOn);
+  $('#shareSource').disabled = on;
   if (!on){ $('#live').className = ''; liveAlert = null; livePend = null; shareStartedAt = 0; if (openPop && openPop.el.id === 'costPop') closePop(); }
   else if (!shareStartedAt) shareStartedAt = Date.now();
   updateLive();
@@ -2598,17 +2621,23 @@ function showRoom(){
   splashMotion();
   $('#codeTxt').textContent = room;
   $('#codePill').onclick = copyInvite;
-  const startTransmit = () => canScreenShare ? startShare() : startCameraShare();
+  const startTransmit = () => wantsCamera() ? startCameraShare() : startShare();
   $('#shareBtn').onclick = () => localStream ? stopShare() : startTransmit();
   $('#emptyShare').onclick = () => { if (!localStream) startTransmit(); };
   $('#pipFlip').onclick = flipCamera;
-  if (!canScreenShare && canCameraShare){
-    const camIcon = '<svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>';
-    $('#shareBtn').innerHTML = camIcon + '<span>Transmitir câmera</span>';
-    $('#emptyShare').innerHTML = camIcon + 'Transmitir minha câmera';
-    $('#emptySub').textContent = 'Quem transmitir aparece aqui na hora. A call de voz continua onde vocês já estão; aqui é só o vídeo.';
-    toast('Esse navegador transmite pela câmera. Toque em "Transmitir câmera" pra começar.', 'ok', 6000);
+  $('#smSource').hidden = !(canScreenShare && canCameraShare);
+  if (canScreenShare && canCameraShare){
+    $('#shareSource').value = shareSource;
+    $('#shareSource').onchange = () => {
+      shareSource = $('#shareSource').value === 'camera' ? 'camera' : 'tela';
+      store.set('shareSource', shareSource);
+      syncShareLabel();
+      syncAudioGroups();
+    };
   }
+  syncShareLabel();
+  if (!canScreenShare && canCameraShare)
+    toast('Esse navegador transmite pela câmera. Toque em "Transmitir câmera" pra começar.', 'ok', 6000);
   $('#awayAskOk').onclick = closeAwayAsk;
   $('#awayBack').onclick = comeBack;
   $('#liveStop').onclick = stopShare;
@@ -2645,8 +2674,7 @@ function showRoom(){
     if (localStream) toast('O novo codec vale a partir da próxima vez que você compartilhar.');
   };
   $('#audioSrc').onchange = onAudioSrcChange;
-  $('#smAudio').hidden = DESKTOP;      // no app, o som é escolhido no seletor de janelas
-  $('#smAudioApp').hidden = !DESKTOP;
+  syncAudioGroups();
   $('#netClose').onclick = () => { netDismissed = true; hideNetBanner(); };
   setStatus('Entrando na sala…', 'warn');
   renderMembers();
