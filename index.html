@@ -176,6 +176,11 @@ select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;p
 #shareMore{border-radius:0 8px 8px 0;border-left:1px solid color-mix(in srgb,var(--accent-ink) 30%,transparent);width:34px;padding:0;justify-content:center}
 #shareMore.solo{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:8px;width:36px}
 #shareMore.solo:hover{background:var(--panel2)}
+#camBtn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.split:has(#shareBtn[hidden]) #shareMore{border-radius:8px;border-left:none}
+.mic-gain{display:flex;align-items:center;gap:8px}
+.mic-gain input[type=range]{flex:1;min-width:0;accent-color:var(--accent);cursor:pointer}
+.mic-gain span{min-width:38px;text-align:right}
 #chatBtn .badge{background:var(--accent);color:var(--accent-ink)}
 #chatBtn.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #clipsBtn{border-color:color-mix(in srgb,var(--accent) 60%,transparent)!important;color:var(--accent)}
@@ -421,6 +426,9 @@ html.wco body:has(#room:not([hidden])) #winTop{display:none}
 #pip.dragging{cursor:grabbing;opacity:.92;box-shadow:0 14px 40px rgba(0,0,0,.65)}
 #pip video{width:100%;aspect-ratio:16/9;background:#000;display:block;object-fit:contain;pointer-events:none}
 #pip.mini video,#pip.noprev video{display:none}
+#camOvHandle{position:absolute;border:2px dashed rgba(255,255,255,.8);border-radius:10px;cursor:move;touch-action:none;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+#pip.mini #camOvHandle,#pip.noprev #camOvHandle{display:none}
+#camOvStage{position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;overflow:hidden}
 #pip .pbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;font-size:12px}
 #pip .pbar #pipTxt{order:-1;flex:1 1 100%;display:flex;align-items:center;gap:6px;padding:0 2px 2px}
 #pip .pbar #pipTxt::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--danger);flex:none}
@@ -734,9 +742,7 @@ html.phone #jbVolIn,html.phone #jbVolTxt{display:none}   /* no celular, o volume
 html.phone #bar #chatBtn .badge{position:absolute;top:4px;right:2px;font-size:10px;line-height:16px;min-width:16px}
 html.phone #bar #moreBtn{width:44px;height:44px;border:0;flex:none}
 html.phone #emptyShare,html.phone #pip{display:none}
-/* celular sem getDisplayMedia mas com câmera: reabre o botão de transmitir e o pip, só para esse caso */
-html.phone.cam-ok #bar .split{display:flex}
-html.phone.cam-ok #bar #shareMore{display:none}
+/* celular sem getDisplayMedia: só o botão de câmera aparece na barra, e o pip reabre enquanto transmite */
 html.phone.cam-live #pip{display:block}
 html.phone #empty{padding:24px 16px;gap:18px}
 html.phone #empty h2{font-size:22px}
@@ -887,6 +893,7 @@ html:not(.cinema) #cineChat{display:none}
       <button id="shareBtn" class="primary"><svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Compartilhar tela</span></button>
       <button id="shareMore" class="primary" aria-haspopup="true" aria-expanded="false" aria-label="Opções da transmissão" title="Qualidade, som e captura"><svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
+    <button id="camBtn" class="ghost" hidden><svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Câmera</span></button>
     <button id="clipsBtn" class="ghost" hidden title="O Telão está guardando os últimos 30 s de cada tela. Clique para desligar."><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 7.5L20 18M8.5 16.5L20 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Clipes ligados</button>
     <button id="jbBtn" class="ghost" hidden title="Jukebox: música para a sala ouvir junto"><svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Música</button>
     <button id="chatBtn" class="ghost" title="Chat da sala"><svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>Chat <span id="chatBadge" class="badge" hidden></span></button>
@@ -967,11 +974,10 @@ html:not(.cinema) #cineChat{display:none}
 <div id="winTop" aria-hidden="true"><svg class="logo" viewBox="0 0 100 100" style="width:22px;height:22px"><rect x="2" y="2" width="96" height="96" rx="24" style="fill:var(--panel2)"/><path d="M27 25c7-9 15-9 23 0s16 9 23 0" style="fill:none;stroke:var(--accent);stroke-width:8;stroke-linecap:round"/><rect x="18" y="38" width="64" height="42" rx="9" style="fill:none;stroke:var(--text);stroke-width:7"/><path d="M40 88h20" style="stroke:var(--text);stroke-width:7;stroke-linecap:round"/></svg><span class="wm" style="font-size:16px">tel<span>ã</span>o</span></div>
 
 <div id="shareMenu" class="pop" hidden role="dialog" aria-label="Opções da transmissão">
-  <div class="pgrp" id="smSource" hidden><h4>Fonte</h4><select id="shareSource" aria-label="De onde vem o vídeo que você transmite"><option value="tela">Tela</option><option value="camera">Câmera</option></select></div>
   <div class="pgrp"><h4>Qualidade</h4><select id="quality" aria-label="Qualidade da sua transmissão"></select></div>
   <div class="pgrp" id="smAudio"><h4>Som</h4><select id="audioSrc" aria-label="Qual áudio vai junto com a sua tela"></select></div>
   <div class="pgrp" id="smAudioApp" hidden><h4>Som</h4><span class="muted">Você escolhe o som junto com a janela, na hora de compartilhar.</span></div>
-  <div class="pgrp" id="smAudioCam" hidden><h4>Som</h4><span class="muted">Vai o som do seu microfone padrão, com cancelamento de eco.</span></div>
+  <div class="pgrp" id="smAudioCam" hidden><h4>Microfone</h4><div class="mic-gain"><input type="range" id="micGainIn" min="0" max="200" step="5" aria-label="Nível do seu microfone"><span id="micGainTxt" class="muted"></span></div><span class="muted">Cancelamento de eco ligado.</span></div>
   <div class="pgrp"><h4>Formato preferido</h4><select id="codec" aria-label="Codec de vídeo. H.264 usa a placa de vídeo na maioria dos PCs, o que libera o processador."></select></div>
   <div class="pnote">O formato que cada amigo recebe (H.264, H.265, AV1) é ajustado sozinho conforme o que o aparelho dele aguenta.</div>
 </div>
@@ -1012,6 +1018,7 @@ html:not(.cinema) #cineChat{display:none}
 
 <div id="pip" hidden>
   <video id="pipVideo" autoplay playsinline muted></video>
+  <div id="camOvHandle" class="camov" hidden title="Arraste para mover a câmera por cima do jogo"></div>
   <div class="fx" id="pipFx"></div>
   <div class="pbar" title="Arraste para mover"><span class="rec"></span><span id="pipTxt">Transmitindo</span><span class="grow"></span>
     <button class="ghost" id="pipClip" hidden title="Clipar os últimos 30 segundos da sua transmissão"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 7.5L20 18M8.5 16.5L20 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
@@ -1025,6 +1032,9 @@ html:not(.cinema) #cineChat{display:none}
   <div class="pnote" id="pipNote" hidden></div>
   <div class="pdiag" id="pipDiag" title=""></div>
 </div>
+
+<!-- usados só para compor tela + câmera no canvas; não aparecem na tela -->
+<div id="camOvStage" aria-hidden="true"><video id="camOvScreenVid" muted playsinline></video><video id="camOvCamVid" muted playsinline></video></div>
 
 <div id="picker" hidden>
   <div class="pk-card" role="dialog" aria-label="Escolher o que compartilhar">
@@ -1233,7 +1243,7 @@ const $ = s => document.querySelector(s);
 /* ---------- Config ---------- */
 /* ---------- Versão ----------
    Fonte única da versão (o app desktop é empacotado com o mesmo número). */
-const TELAO_VERSION = '1.27.8';
+const TELAO_VERSION = '1.28.0';
 // Atualização automática. REQUIRES_SHELL: nível do app desktop que esta página usa (main.js/preload/Telão Audio).
 // Todo mundo fica sempre na versão mais nova, então é sempre o nível do app atual (release.sh confere).
 const REQUIRES_SHELL = 14;
@@ -1241,7 +1251,10 @@ const UPDATE_MANIFEST = 'https://raw.githubusercontent.com/lightning1132/telaoap
 const WEB_URL = 'https://lightning1132.github.io/telaoapp/';           // preenchido no empacotamento (versão web sempre atualizada)
 const JUKEBOX_URL = 'https://lightning1132.github.io/telaoapp/jukebox.html';       // preenchido no empacotamento: player do YouTube e busca da jukebox, no site do Telão
 const CHANGELOG = [
-  ['1.27.8', 'hoje', ['Transmitir câmera agora é uma opção explícita no PC (app e navegador): no ▾ ao lado de "Compartilhar tela", escolha "Câmera" em Fonte — antes só rodava sozinho no celular, quando não dava pra compartilhar tela']],
+  ['1.28.0', 'hoje', ['Tela e câmera agora são dois botões separados na barra: "Compartilhar tela" e "Câmera" — antes era um só, que trocava de função',
+                     'Transmitindo tela e câmera ao mesmo tempo: a câmera aparece como uma bolha por cima do jogo, e dá pra arrastar ela para onde você quiser (na sua prévia flutuante)',
+                     'Transmitindo pela câmera, agora dá pra ajustar o nível do seu microfone num slider (Opções da transmissão → Microfone), em vez de depender só do ganho automático do navegador']],
+  ['1.27.8', '20/12', ['Transmitir câmera agora é uma opção explícita no PC (app e navegador): no ▾ ao lado de "Compartilhar tela", escolha "Câmera" em Fonte — antes só rodava sozinho no celular, quando não dava pra compartilhar tela']],
   ['1.27.7', '20/12', ['Clipes: no app, o atalho de teclado pra clipar a própria transmissão agora é global de verdade — funciona mesmo com o jogo em primeiro plano e o Telão sem foco (precisa do app 1.27.7; na versão web continua valendo só com a aba em foco)']],
   ['1.27.6', '20/12', ['Clipes: clipar as telas dos amigos e clipar a própria transmissão agora ligam/desligam cada um na sua, em Opções ou pelo ✂ de cada um',
                      'Clipes: novo atalho de teclado configurável (Opções → Clipes) para clipar a própria transmissão sem precisar do mouse']],
@@ -1611,27 +1624,44 @@ let cameraFacing = store.get('cameraFacing', 'environment');
 const PHONE_UA = document.documentElement.classList.contains('phone');
 const canScreenShare = !PHONE_UA && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 const canCameraShare = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-// No celular o CSS trata a transmissão como "só assistir"; isso reabre o botão de
-// transmitir e o pip quando o único jeito de transmitir ali é pela câmera.
+// No celular o CSS trata a transmissão como "só assistir"; isso reabre o pip
+// quando o único jeito de transmitir ali é pela câmera.
 if (!canScreenShare && canCameraShare) document.documentElement.classList.add('cam-ok');
-// Fonte escolhida para transmitir (PC: tela ou câmera, quando os dois são possíveis; no celular é sempre câmera).
-let shareSource = store.get('shareSource', 'tela');
-const wantsCamera = () => canCameraShare && (!canScreenShare || shareSource === 'camera');
 const SCREEN_ICON = '<svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
 const CAM_ICON = '<svg class="i" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>';
+// Câmera por cima da tela (facecam): liga quando já tem tela compartilhada; "sozinha" (sem tela) é cameraShareOn.
+let camOverlayOn = false;
+let camStream = null, camOverlayTrack = null, camOverlayCanvas = null, camOverlayCtx = null, camOverlayRAF = null;
+let camOverlayPos = store.get('camOverlayPos', {x: 0.66, y: 0.62, w: 0.32});
 function syncShareLabel(){
-  const cam = wantsCamera();
-  $('#shareBtn').innerHTML = (cam ? CAM_ICON : SCREEN_ICON) + '<span>' + (cam ? 'Transmitir câmera' : 'Compartilhar tela') + '</span>';
-  $('#emptyShare').innerHTML = (cam ? CAM_ICON : SCREEN_ICON) + (cam ? 'Transmitir minha câmera' : 'Compartilhar minha tela');
-  $('#emptySub').textContent = cam
+  const camOnly = !canScreenShare && canCameraShare;
+  $('#emptyShare').innerHTML = (camOnly ? CAM_ICON : SCREEN_ICON) + (camOnly ? 'Transmitir minha câmera' : 'Compartilhar minha tela');
+  $('#emptySub').textContent = camOnly
     ? 'Quem transmitir aparece aqui na hora. A call de voz continua onde vocês já estão; aqui é só o vídeo.'
     : 'Quem compartilhar a tela aparece aqui na hora. A call de voz continua onde vocês já estão; aqui é só o vídeo.';
 }
+function syncCamBtn(){
+  const btn = $('#camBtn');
+  if (!btn) return;
+  btn.hidden = !canCameraShare;
+  btn.classList.toggle('on', cameraShareOn || camOverlayOn);
+  if (cameraShareOn){
+    btn.querySelector('span').textContent = 'Parar câmera';
+    btn.title = 'Parar de transmitir pela câmera';
+  } else if (localStream && canScreenShare){
+    btn.querySelector('span').textContent = 'Câmera';
+    btn.title = camOverlayOn ? 'Câmera ligada por cima da tela. Clique para desligar.' : 'Mostrar sua câmera por cima da tela (dá para arrastar para mover)';
+  } else {
+    btn.querySelector('span').textContent = 'Transmitir câmera';
+    btn.title = 'Transmitir pela câmera';
+  }
+}
 function syncAudioGroups(){
-  const cam = wantsCamera();
+  const cam = cameraShareOn;
   $('#smAudio').hidden = DESKTOP || cam;      // no app, o som é escolhido no seletor de janelas; na câmera, é sempre o microfone
   $('#smAudioApp').hidden = !DESKTOP || cam;
   $('#smAudioCam').hidden = !cam;
+  if (cam) syncMicGainUi();
 }
 let members = [];
 let focusId = null;
@@ -1666,14 +1696,14 @@ async function copyInvite(){
 // Botão de compartilhar x "Ao vivo": quem transmite vê o "Ao vivo" com o Parar; o ▾ continua para ajustar a qualidade.
 function syncShareUi(){
   const on = !!localStream;
-  $('#shareBtn').hidden = on;
+  $('#shareBtn').hidden = on || !canScreenShare;
   $('#shareMore').classList.toggle('solo', on);
   $('#shareMore').classList.toggle('primary', !on);
   $('#shareMore').classList.toggle('ghost', on);
   $('#live').hidden = !on;
   $('#pipFlip').hidden = !cameraShareOn;
   document.documentElement.classList.toggle('cam-live', cameraShareOn);
-  $('#shareSource').disabled = on;
+  syncCamBtn();
   if (!on){ $('#live').className = ''; liveAlert = null; livePend = null; shareStartedAt = 0; if (openPop && openPop.el.id === 'costPop') closePop(); }
   else if (!shareStartedAt) shareStartedAt = Date.now();
   updateLive();
@@ -2622,21 +2652,19 @@ function showRoom(){
   splashMotion();
   $('#codeTxt').textContent = room;
   $('#codePill').onclick = copyInvite;
-  const startTransmit = () => wantsCamera() ? startCameraShare() : startShare();
-  $('#shareBtn').onclick = () => localStream ? stopShare() : startTransmit();
-  $('#emptyShare').onclick = () => { if (!localStream) startTransmit(); };
+  $('#shareBtn').onclick = () => localStream ? stopShare() : startShare();
+  $('#emptyShare').onclick = () => { if (localStream) return; if (canScreenShare) startShare(); else startCameraShare(); };
   $('#pipFlip').onclick = flipCamera;
-  $('#smSource').hidden = !(canScreenShare && canCameraShare);
-  if (canScreenShare && canCameraShare){
-    $('#shareSource').value = shareSource;
-    $('#shareSource').onchange = () => {
-      shareSource = $('#shareSource').value === 'camera' ? 'camera' : 'tela';
-      store.set('shareSource', shareSource);
-      syncShareLabel();
-      syncAudioGroups();
-    };
-  }
+  $('#camBtn').onclick = () => {
+    if (cameraShareOn) return stopShare();
+    if (localStream && canScreenShare) return toggleCamOverlay();
+    startCameraShare();
+  };
+  $('#micGainIn').oninput = () => setMicGain($('#micGainIn').value);
+  initCamOvHandle();
   syncShareLabel();
+  syncCamBtn();
+  syncMicGainUi();
   if (!canScreenShare && canCameraShare)
     toast('Esse navegador transmite pela câmera. Toque em "Transmitir câmera" pra começar.', 'ok', 6000);
   $('#awayAskOk').onclick = closeAwayAsk;
@@ -3672,8 +3700,10 @@ async function startShare(pre){
 function stopShare(){
   if (!localStream) return;
   statsSave(); statsGame = null;
+  if (camOverlayOn) stopCamOverlay();
   engineShareEnd('transmissão parou', false);
   stopClipBuffer(selfClip);
+  teardownMicGain();
   localStream.getTracks().forEach(t => t.stop());
   localStream = null;
   cameraShareOn = false;
@@ -3687,6 +3717,7 @@ function stopShare(){
   relayVia.clear(); relayReqs.clear(); relayTried.clear(); noConnSince.clear(); bwSince = 0;
   $('#pipVideo').srcObject = null; $('#pip').hidden = true;
   syncShareUi();
+  syncAudioGroups();
   syncGpuPrio();
   hubSend({t:'state', sharing:false});
 }
@@ -3701,11 +3732,17 @@ async function startCameraShare(){
   try{
     s = await navigator.mediaDevices.getUserMedia({
       video: {facingMode: {ideal: cameraFacing}, width: {ideal: q.w}, height: {ideal: q.h}, frameRate: {ideal: q.fps}},
-      audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},
+      // sem autoGainControl: o nível do microfone passa a ser o que a pessoa ajustar no slider
+      audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: false},
     });
   }catch(e){
     if (e.name !== 'NotAllowedError') toast('Não foi possível acessar a câmera: ' + e.message, 'danger');
     return;
+  }
+  const micTrack = s.getAudioTracks()[0];
+  if (micTrack){
+    const gt = applyMicGain(micTrack);
+    if (gt !== micTrack){ s.removeTrack(micTrack); s.addTrack(gt); }
   }
   localStream = s;
   cameraShareOn = true;
@@ -3719,6 +3756,7 @@ async function startCameraShare(){
   $('#pip').classList.toggle('mini', store.get('pipMini', false));
   restorePip();
   syncShareUi();
+  syncAudioGroups();
   hubSend({t:'state', sharing:true});
   for (const m of members) if (m.id !== me.id) callPeer(m.id);
   updatePip();
@@ -3743,12 +3781,186 @@ async function flipCamera(){
   swapOutgoingVideo();
 }
 
+/* ---------- Nível do microfone ----------
+   Um GainNode entre o microfone e o que sai, para a pessoa poder controlar o volume na mão
+   (por isso o autoGainControl do navegador fica desligado na captura). */
+let micAudioCtx = null, micSrcNode = null, micGainNode = null, micDestNode = null, micRawTrack = null;
+const micGainValue = () => Math.max(0, Math.min(200, Number(store.get('micGain', 100)) || 100));
+function applyMicGain(track){
+  try{
+    micAudioCtx = micAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    micSrcNode = micAudioCtx.createMediaStreamSource(new MediaStream([track]));
+    micGainNode = micAudioCtx.createGain();
+    micGainNode.gain.value = micGainValue() / 100;
+    micDestNode = micAudioCtx.createMediaStreamDestination();
+    micSrcNode.connect(micGainNode).connect(micDestNode);
+    micRawTrack = track;
+    return micDestNode.stream.getAudioTracks()[0];
+  }catch(e){ return track; }
+}
+function teardownMicGain(){
+  try{ micSrcNode && micSrcNode.disconnect(); }catch{}
+  try{ micGainNode && micGainNode.disconnect(); }catch{}
+  try{ micDestNode && micDestNode.disconnect(); }catch{}
+  if (micRawTrack) try{ micRawTrack.stop(); }catch{}
+  micSrcNode = micGainNode = micDestNode = micRawTrack = null;
+}
+function setMicGain(v){
+  v = Math.max(0, Math.min(200, Math.round(Number(v) || 100)));
+  store.set('micGain', v);
+  if (micGainNode) micGainNode.gain.value = v / 100;
+  syncMicGainUi();
+}
+function syncMicGainUi(){
+  const v = micGainValue();
+  $('#micGainIn').value = v;
+  $('#micGainTxt').textContent = v + '%';
+}
+
+/* ---------- Câmera por cima da tela (overlay) ----------
+   Enquanto a tela está sendo compartilhada, a câmera entra como uma bolha por cima, composta num canvas
+   (a mesma ideia da tela privada: um canvas vira a trilha de vídeo de verdade via captureStream). A pessoa
+   arrasta a bolha na própria prévia (#pip) para mudar onde ela fica; só vídeo, o áudio continua o de sempre. */
+function camOverlayRect(cw, ch){
+  const w = cw * camOverlayPos.w;
+  const h = w * 9 / 16;
+  return {x: camOverlayPos.x * cw, y: camOverlayPos.y * ch, w, h};
+}
+function camOverlayFrame(){
+  if (!camOverlayOn || !camOverlayCanvas) return;
+  const g = camOverlayCtx, cw = camOverlayCanvas.width, ch = camOverlayCanvas.height;
+  const sv = $('#camOvScreenVid'), cv = $('#camOvCamVid');
+  g.clearRect(0, 0, cw, ch);
+  if (sv.readyState >= 2) g.drawImage(sv, 0, 0, cw, ch);
+  else { g.fillStyle = '#0b0d11'; g.fillRect(0, 0, cw, ch); }
+  if (cv.readyState >= 2){
+    const r = camOverlayRect(cw, ch);
+    const rad = Math.min(14, r.h * 0.12);
+    g.save();
+    g.beginPath();
+    g.moveTo(r.x + rad, r.y);
+    g.arcTo(r.x + r.w, r.y, r.x + r.w, r.y + r.h, rad);
+    g.arcTo(r.x + r.w, r.y + r.h, r.x, r.y + r.h, rad);
+    g.arcTo(r.x, r.y + r.h, r.x, r.y, rad);
+    g.arcTo(r.x, r.y, r.x + r.w, r.y, rad);
+    g.closePath();
+    g.clip();
+    const vw = cv.videoWidth || r.w, vh = cv.videoHeight || r.h;
+    const scale = Math.max(r.w / vw, r.h / vh);
+    const dw = vw * scale, dh = vh * scale;
+    g.drawImage(cv, r.x + (r.w - dw) / 2, r.y + (r.h - dh) / 2, dw, dh);
+    g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(r.x + rad, r.y);
+    g.arcTo(r.x + r.w, r.y, r.x + r.w, r.y + r.h, rad);
+    g.arcTo(r.x + r.w, r.y + r.h, r.x, r.y + r.h, rad);
+    g.arcTo(r.x, r.y + r.h, r.x, r.y, rad);
+    g.arcTo(r.x, r.y, r.x + r.w, r.y, rad);
+    g.closePath();
+    g.stroke();
+  }
+  camOverlayRAF = requestAnimationFrame(camOverlayFrame);
+}
+function stopCamOverlayLoop(){ if (camOverlayRAF) cancelAnimationFrame(camOverlayRAF); camOverlayRAF = null; }
+async function startCamOverlay(){
+  if (!localStream || !canCameraShare || camOverlayOn) return;
+  const vt = localStream.getVideoTracks()[0];
+  if (!vt){ toast('Compartilhe a tela antes de ligar a câmera por cima.', 'warn'); return; }
+  let cs;
+  try{
+    cs = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: cameraFacing}, width: {ideal: 640}, height: {ideal: 360}}});
+  }catch(e){
+    if (e.name !== 'NotAllowedError') toast('Não foi possível acessar a câmera: ' + e.message, 'danger');
+    return;
+  }
+  camStream = cs;
+  const ct = cs.getVideoTracks()[0];
+  if (ct){ try{ ct.contentHint = 'motion'; }catch{} ct.addEventListener('ended', stopCamOverlay); }
+  const q = QUALITY[currentQ()];
+  if (!camOverlayCanvas){ camOverlayCanvas = document.createElement('canvas'); camOverlayCtx = camOverlayCanvas.getContext('2d'); }
+  camOverlayCanvas.width = q.w; camOverlayCanvas.height = q.h;
+  const sv = $('#camOvScreenVid'), cv = $('#camOvCamVid');
+  sv.srcObject = new MediaStream([vt]); sv.play().catch(() => {});
+  cv.srcObject = cs; cv.play().catch(() => {});
+  camOverlayTrack = camOverlayCanvas.captureStream(Math.min(q.fps, 30)).getVideoTracks()[0];
+  try{ camOverlayTrack.contentHint = 'motion'; }catch{}
+  camOverlayOn = true;
+  stopCamOverlayLoop(); camOverlayFrame();
+  swapOutgoingVideo();
+  syncCamBtn();
+}
+function stopCamOverlay(){
+  if (!camOverlayOn) return;
+  camOverlayOn = false;
+  stopCamOverlayLoop();
+  if (camStream) camStream.getTracks().forEach(t => { try{ t.stop(); }catch{} });
+  camStream = null;
+  if (camOverlayTrack) try{ camOverlayTrack.stop(); }catch{}
+  camOverlayTrack = null;
+  $('#camOvScreenVid').srcObject = null; $('#camOvCamVid').srcObject = null;
+  if (localStream) swapOutgoingVideo();
+  syncCamBtn();
+}
+function toggleCamOverlay(){ camOverlayOn ? stopCamOverlay() : startCamOverlay(); }
+// Alça de arrastar: mede a caixa real do vídeo na prévia (#pip) e desenha por cima dela.
+function camOvHandleRect(){
+  const pip = $('#pip'), v = $('#pipVideo');
+  const pr = pip.getBoundingClientRect(), vr = v.getBoundingClientRect();
+  return {left: vr.left - pr.left, top: vr.top - pr.top, width: vr.width, height: vr.height};
+}
+function syncCamOvHandle(){
+  const h = $('#camOvHandle');
+  const pip = $('#pip');
+  const show = camOverlayOn && !privateOn && !pip.hidden && !pip.classList.contains('mini') && !pip.classList.contains('noprev');
+  h.hidden = !show;
+  if (!show) return;
+  const box = camOvHandleRect();
+  if (!box.width || !box.height) return;
+  const r = camOverlayRect(box.width, box.height);
+  h.style.left = (box.left + r.x) + 'px';
+  h.style.top = (box.top + r.y) + 'px';
+  h.style.width = r.w + 'px';
+  h.style.height = r.h + 'px';
+}
+function initCamOvHandle(){
+  const h = $('#camOvHandle');
+  let drag = null;
+  h.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const box = camOvHandleRect();
+    drag = {startX: e.clientX, startY: e.clientY, boxW: box.width, boxH: box.height, pos0: {x: camOverlayPos.x, y: camOverlayPos.y}, id: e.pointerId};
+    try{ h.setPointerCapture(e.pointerId); }catch{}
+    e.stopPropagation(); e.preventDefault();
+  });
+  h.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id || !drag.boxW || !drag.boxH) return;
+    const dxF = (e.clientX - drag.startX) / drag.boxW;
+    const dyF = (e.clientY - drag.startY) / drag.boxH;
+    const maxF = 1 - camOverlayPos.w;
+    camOverlayPos.x = Math.min(Math.max(0, drag.pos0.x + dxF), maxF);
+    camOverlayPos.y = Math.min(Math.max(0, drag.pos0.y + dyF), maxF);
+    syncCamOvHandle();
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    store.set('camOverlayPos', camOverlayPos);
+  };
+  h.addEventListener('pointerup', end);
+  h.addEventListener('pointercancel', end);
+}
+
 /* ---------- Tela privada ----------
    Troca o vídeo que sai (para todo mundo) por uma tela com a sua mensagem. O jogo continua normal aqui
    e o áudio continua indo (a trilha do jogo segue tocando pra quem assiste). */
 let privateOn = false, privateSince = 0, privateCanvas = null, privateTrack = null, privateTimer = null;
 const privateMsg = () => String(store.get('privateMsg', 'Volto já') || 'Volto já').slice(0, 80);
-function activeVideoTrack(){ return privateOn && privateTrack ? privateTrack : (localStream && localStream.getVideoTracks()[0]); }
+function activeVideoTrack(){
+  if (privateOn && privateTrack) return privateTrack;
+  if (camOverlayOn && camOverlayTrack) return camOverlayTrack;
+  return localStream && localStream.getVideoTracks()[0];
+}
 // O que vai para quem assiste: o vídeo ativo (jogo ou tela privada) + o áudio de sempre.
 function outStream(){
   if (!localStream) return null;
@@ -3804,7 +4016,8 @@ function swapOutgoingVideo(){
   if (!vt) return;
   for (const [pid, c] of outCalls){
     const pc = c.peerConnection; if (!pc) continue;
-    if (engineLinked(pid)){ if (privateOn) engineUnlink(pid, 'tela privada', false); continue; }   // no motor: a trilha é o vídeo de mentira
+    // no motor: a trilha é o vídeo de mentira; tela privada e câmera sobreposta precisam do caminho normal
+    if (engineLinked(pid)){ if (privateOn || camOverlayOn) engineUnlink(pid, privateOn ? 'tela privada' : 'câmera sobreposta', false); continue; }
     for (const snd of pc.getSenders()) if (snd.track && snd.track.kind === 'video' && snd.track !== vt) snd.replaceTrack(vt).then(() => applyQuality(pc, pid)).catch(() => {});
   }
   syncPipVideo();
@@ -3814,6 +4027,7 @@ function swapOutgoingVideo(){
 const PIP_STANDBY = {w: 480, h: 270, fps: 12};
 function pipTrack(){
   if (privateOn && privateTrack) return privateTrack;
+  if (camOverlayOn && camOverlayTrack) return camOverlayTrack;
   if (!localStream) return null;
   if (engine.share && engine.share.off) return null;
   return localStream.getVideoTracks()[0] || null;
@@ -3826,6 +4040,7 @@ function syncPipVideo(){
   const off = !privateOn && engine.share && engine.share.off;
   $('#pipNote').hidden = !off;
   if (off) $('#pipNote').textContent = 'Prévia pausada para economizar memória: todo mundo está assistindo pelo motor. A transmissão segue normal.';
+  syncCamOvHandle();
 }
 function syncPrivateUi(){
   const on = privateOn && !!localStream;
@@ -3990,6 +4205,7 @@ function placePip(x, y){
   y = Math.max(top + 8, Math.min(innerHeight - h - 8, y));
   pip.style.left = x + 'px'; pip.style.top = y + 'px';
   pip.style.right = 'auto'; pip.style.bottom = 'auto';
+  syncCamOvHandle();
 }
 function savePip(){
   const r = $('#pip').getBoundingClientRect();
@@ -6665,7 +6881,7 @@ function engineHelper(m){
       if (m.crash) engineNote('o Telão Audio tinha fechado com erro: ' + String(m.crash).split('\n')[0].slice(0, 160));
       if (m.crash) engine.crash = String(m.crash).slice(0, 1500);
       // caiu no meio da transmissão e voltou: o motor entra de novo (antes ficava no caminho normal até o fim)
-      if (engine.lostAt && Date.now() - engine.lostAt < 10 * 60000 && localStream && !engine.share && !privateOn && lastChosen &&
+      if (engine.lostAt && Date.now() - engine.lostAt < 10 * 60000 && localStream && !engine.share && !privateOn && !camOverlayOn && lastChosen &&
           (lastChosen.type === 'window' || lastChosen.type === 'screen')){
         const st = localStream, ch = lastChosen; engine.lostAt = 0;
         setTimeout(() => { if (localStream === st && !engine.share && engineSendOk()) engageEngine(ch, st).then(ok => { if (ok) engineNote('motor voltou depois do Telão Audio reconectar'); }).catch(() => {}); }, 2000);

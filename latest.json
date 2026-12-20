@@ -1,11 +1,13 @@
 {
-  "version": "1.27.8",
+  "version": "1.28.0",
   "minShell": 14,
-  "page": "versoes/telao-1.27.8.html",
-  "sha256": "7974bcd713d7f66c3d0416d3fcf68da5fabe96f90a30c5ab7db14c078ac1af95",
+  "page": "versoes/telao-1.28.0.html",
+  "sha256": "3da6bc5b5a2ff88d74fada005b8d449c7b8005341d68c3efabc6f6bb5f4c195f",
   "download": "https://github.com/lightning1132/telaoapp/releases/tag/v1.27.2",
   "notes": [
-    "Transmitir câmera agora é uma opção explícita no PC (app e navegador): no ▾ ao lado de \"Compartilhar tela\", escolha \"Câmera\" em Fonte"
+    "Tela e câmera agora são dois botões separados na barra",
+    "Transmitindo tela e câmera junto, a câmera vira uma bolha por cima do jogo, e dá pra arrastar ela de lugar",
+    "Nível do microfone ajustável num slider, transmitindo pela câmera"
   ],
   "app": {
     "version": "1.27.7",
@@ -24,5 +26,5 @@
       }
     }
   },
-  "minVersion": "1.27.8"
+  "minVersion": "1.28.0"
 }
